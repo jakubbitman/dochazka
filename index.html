@@ -1,0 +1,2193 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Docházka & Vyúčtování</title>
+
+    <!-- PWA & iOS Web App podpora (pro uložení na plochu iPhonu přes Sdílet -> Přidat na plochu) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Docházka">
+    <meta name="theme-color" content="#F2F2F7">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase JS klient -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #E5E5EA;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center items-start sm:py-6 text-slate-900">
+
+    <!-- iPhone / Mobile App Container -->
+    <div id="app-shell" class="w-full max-w-[440px] min-h-screen sm:min-h-[844px] sm:h-[844px] bg-[#F2F2F7] sm:rounded-[44px] sm:shadow-2xl sm:border-[8px] sm:border-slate-900 flex flex-col overflow-hidden relative">
+
+        <!-- ===================================================================== -->
+        <!-- PŘIHLAŠOVACÍ OBRAZOVKA (zobrazí se, když je nakonfigurován Supabase) -->
+        <!-- ===================================================================== -->
+        <div id="auth-screen" class="hidden flex-1 flex flex-col justify-center px-6 py-10 bg-[#F2F2F7] z-30">
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-5">
+                <div class="text-center space-y-1.5">
+                    <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mx-auto shadow-xs">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                    </div>
+                    <h1 class="text-xl font-bold text-slate-900">Docházka & Vyúčtování</h1>
+                    <p class="text-xs text-slate-500">Přihlas se svým účtem ze Supabase</p>
+                </div>
+
+                <form onsubmit="handleSupabaseLogin(event)" class="space-y-3.5">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">E-mail</label>
+                        <input id="login-email" type="email" required autocomplete="email" placeholder="tvuj@email.cz"
+                            class="w-full bg-slate-100 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Heslo</label>
+                        <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••"
+                            class="w-full bg-slate-100 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div id="login-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl p-2.5"></div>
+                    <button id="login-submit-btn" type="submit"
+                        class="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-sm active:bg-blue-700 shadow-xs">
+                        Přihlásit se
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- HLAVNÍ APLIKACE                                                       -->
+        <!-- ===================================================================== -->
+        <div id="main-app-view" class="flex-1 flex flex-col overflow-hidden">
+            <!-- iOS Top Navigation Bar -->
+            <header class="bg-[#F2F2F7]/90 backdrop-blur-md border-b border-slate-200/80 px-4 pt-3 pb-2.5 flex items-center justify-between shrink-0 z-20">
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <p id="header-subtitle" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tenis & Tréninky</p>
+                        <span id="sync-badge" class="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-slate-200/80 text-slate-600">Lokální</span>
+                    </div>
+                    <h1 id="header-title" class="text-xl font-bold tracking-tight text-slate-900">Radotín</h1>
+                </div>
+                <div class="flex items-center gap-2">
+                    <!-- Tlačítko pro správu hráčů (viditelné v Radotíně) -->
+                    <button id="btn-players" onclick="openPlayersModal()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 active:bg-slate-100 flex items-center gap-1 shadow-2xs">
+                        <svg class="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        <span>Hráči</span>
+                    </button>
+                    <!-- Tlačítko pro nastavení sazeb / účtu -->
+                    <button onclick="openSettingsModal()" class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 active:bg-slate-100 shadow-2xs" title="Nastavení sazeb a účtu">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Hlavní scrollovatelný obsah obrazovky -->
+            <main id="main-content" class="flex-1 overflow-y-auto px-3.5 py-3 space-y-3.5 pb-6">
+                <!-- Obsah se vykresluje dynamicky podle aktivní záložky -->
+            </main>
+
+            <!-- Akční lišta nad spodním navbarem (pro Radotín a Ostatní) -->
+            <div id="bottom-action-bar" class="hidden bg-[#F2F2F7]/95 backdrop-blur-md border-t border-slate-200/80 px-3.5 py-2.5 shrink-0 z-20">
+                <!-- Dynamické tlačítko Přidej trénink / Přidej záznam -->
+            </div>
+
+            <!-- iOS Bottom Tab Bar -->
+            <nav class="bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-5 sm:pb-4 grid grid-cols-3 shrink-0 z-20">
+                <button onclick="switchTab('radotin')" id="tab-btn-radotin" class="flex flex-col items-center justify-center gap-0.5 py-1 text-blue-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                    <span class="text-[11px] font-semibold">Radotín</span>
+                </button>
+                <button onclick="switchTab('ostatni')" id="tab-btn-ostatni" class="flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                    <span class="text-[11px] font-medium">Ostatní</span>
+                </button>
+                <button onclick="switchTab('celkem')" id="tab-btn-celkem" class="flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    <span class="text-[11px] font-medium">Celkem</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Modální okno (iOS Sheet) -->
+        <div id="modal-backdrop" class="hidden absolute inset-0 bg-black/40 z-40 flex items-end justify-center" onclick="closeModalOnBackdrop(event)">
+            <div id="modal-sheet" class="w-full bg-[#F2F2F7] rounded-t-3xl p-4 pb-8 max-h-[88%] overflow-y-auto shadow-xl">
+                <!-- Dynamický obsah modalu -->
+            </div>
+        </div>
+
+        <!-- Toast notifikace -->
+        <div id="toast" class="hidden absolute top-16 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-xs font-medium px-3.5 py-2 rounded-full shadow-lg z-50 whitespace-nowrap">
+        </div>
+
+    </div>
+
+    <script>
+        // =========================================================================
+        // 0. KONFIGURACE SUPABASE (ZDE VLOŽ SVOJE DVA KLÍČE ZE SUPABASE)
+        // =========================================================================
+        const SUPABASE_URL = 'https://tlzesupziikkiuyunlfc.supabase.co/rest/v1/';          // např. 'https://xyz.supabase.co'
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsemVzdXB6aWlra2l1eXVubGZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MTQ3ODcsImV4cCI6MjExMTk5MDc4N30.9RabfGmeI6I78Q7lcjVWx0suWK0-ypJm0s8L3eKx0z4';    // dlouhý klíč začínající eyJ...
+
+        const isSupabaseConfigured =
+            SUPABASE_URL.startsWith('https://') &&
+            SUPABASE_ANON_KEY.length > 20 &&
+            !SUPABASE_URL.includes('SEM_VLOZ');
+
+        const supabaseClient = isSupabaseConfigured
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            : null;
+
+        let currentUser = null;
+        let cloudSaveTimer = null;
+
+        // =========================================================================
+        // 1. VÝCHOZÍ DATA A KONSTANTY
+        // =========================================================================
+        const STORAGE_KEY = 'tenis_dochazka_prod_v1';
+
+        const CZECH_MONTH_NAMES = [
+            'Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen',
+            'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec'
+        ];
+
+        const DEFAULT_STATE = {
+            activeTab: 'radotin',
+            selectedMonthId: 'listopad',
+            rates: {
+                courtPerHour: 290,        // Radotín: Kurthodina * 290 = Kurt
+                trainerPerHour: 670,      // Radotín: Trenerhodina součet * 670 = Výplata
+                otherOffPeakRate: 150,    // Ostatní do 16:00: 150 Kč/h
+                otherPrimeRate: 300       // Ostatní od 16:00: 300 Kč/h
+            },
+            players: ['Kami', 'VoFr', 'PeHn', 'DaMa', 'MiKo', 'AdKr', 'ŠáLí'],
+            months: [
+                {
+                    id: 'rijen',
+                    name: 'Říjen',
+                    monthNumber: 10,
+                    order: 10,
+                    invoiceNote: 'Faktura č. 202610 – uhrazeno',
+                    radotinPaid: true,
+                    radotinInvoiceNo: '202610',
+                    courtsPaid: true,
+                    courtsInvoiceNo: 'K-10',
+                    otherPaid: true,
+                    otherInvoiceNo: 'O-10',
+                    rows: [
+                        {
+                            id: 'r-1',
+                            date: '16.10.',
+                            trainingsCount: 1,
+                            courtHours: 2.0,
+                            courtRate: 290,
+                            trainerHours: 2.0,
+                            trainerRate: 670,
+                            note: 'Hrací',
+                            attendance: { Kami: 'y', VoFr: 'y', PeHn: 'x', DaMa: 'y', MiKo: 'x', AdKr: 'y', ŠáLí: 'x' }
+                        },
+                        {
+                            id: 'r-2',
+                            date: '20.10.',
+                            trainingsCount: 1,
+                            courtHours: 2.5,
+                            courtRate: 290,
+                            trainerHours: 1.5,
+                            trainerRate: 670,
+                            note: 'Před ligou',
+                            attendance: { Kami: 'y', VoFr: 'x', PeHn: 'y', DaMa: 'y', MiKo: 'y', AdKr: 'x', ŠáLí: 'y' }
+                        }
+                    ]
+                },
+                {
+                    id: 'listopad',
+                    name: 'Listopad',
+                    monthNumber: 11,
+                    order: 11,
+                    invoiceNote: '',
+                    radotinPaid: false,
+                    radotinInvoiceNo: '',
+                    courtsPaid: false,
+                    courtsInvoiceNo: '',
+                    otherPaid: false,
+                    otherInvoiceNo: '',
+                    rows: [
+                        {
+                            id: 'l-1',
+                            date: '10.11.',
+                            trainingsCount: 1,
+                            courtHours: 2.5,
+                            courtRate: 290,
+                            trainerHours: 1.5,
+                            trainerRate: 670,
+                            note: '',
+                            attendance: { Kami: 'y', VoFr: 'x', PeHn: 'x', DaMa: 'y', MiKo: 'x', AdKr: 'y', ŠáLí: 'x' }
+                        },
+                        {
+                            id: 'l-2',
+                            date: '17.11.',
+                            trainingsCount: 1,
+                            courtHours: 1.5,
+                            courtRate: 290,
+                            trainerHours: 0,
+                            trainerRate: 670,
+                            note: 'Rodina',
+                            attendance: { Kami: 'x', VoFr: 'y', PeHn: 'y', DaMa: 'y', MiKo: 'x', AdKr: 'x', ŠáLí: 'x' }
+                        },
+                        {
+                            id: 'l-3',
+                            date: '24.11.',
+                            trainingsCount: 1,
+                            courtHours: 1.5,
+                            courtRate: 290,
+                            trainerHours: 1.5,
+                            trainerRate: 670,
+                            note: '',
+                            attendance: { Kami: 'x', VoFr: 'y', PeHn: 'x', DaMa: 'y', MiKo: 'x', AdKr: 'x', ŠáLí: 'x' }
+                        },
+                        {
+                            id: 'l-4',
+                            date: '26.11.',
+                            trainingsCount: 1,
+                            courtHours: 3.0,
+                            courtRate: 290,
+                            trainerHours: 0,
+                            trainerRate: 670,
+                            note: 'Hrací',
+                            attendance: { Kami: 'y', VoFr: 'x', PeHn: 'y', DaMa: 'y', MiKo: 'x', AdKr: 'x', ŠáLí: 'y' }
+                        }
+                    ]
+                },
+                {
+                    id: 'prosinec',
+                    name: 'Prosinec',
+                    monthNumber: 12,
+                    order: 12,
+                    invoiceNote: '',
+                    radotinPaid: false,
+                    radotinInvoiceNo: '',
+                    courtsPaid: false,
+                    courtsInvoiceNo: '',
+                    otherPaid: false,
+                    otherInvoiceNo: '',
+                    rows: []
+                }
+            ],
+            otherEntries: [
+                {
+                    id: 'o-1',
+                    isoDate: '2026-10-30',
+                    description: 'Michl Voleman (Adrop)',
+                    courtHours: 1,
+                    rateMode: 'offpeak',
+                    offPeakHours: 1,
+                    primeHours: 0,
+                    offPeakRate: 150,
+                    primeRate: 300,
+                    payout: 670
+                },
+                {
+                    id: 'o-2',
+                    isoDate: '2026-11-10',
+                    description: 'ZENO – Lucka Tománková',
+                    courtHours: 1.5,
+                    rateMode: 'prime',
+                    offPeakHours: 0,
+                    primeHours: 1.5,
+                    offPeakRate: 150,
+                    primeRate: 300,
+                    payout: 1005
+                },
+                {
+                    id: 'o-3',
+                    isoDate: '2026-11-11',
+                    description: 'Kolanová (Individuál)',
+                    courtHours: 1,
+                    rateMode: 'offpeak',
+                    offPeakHours: 1,
+                    primeHours: 0,
+                    offPeakRate: 150,
+                    primeRate: 300,
+                    payout: 670
+                },
+                {
+                    id: 'o-4',
+                    isoDate: '2026-12-04',
+                    description: 'Pronájem kurtu (bez trenéra)',
+                    courtHours: 2,
+                    rateMode: 'prime',
+                    offPeakHours: 0,
+                    primeHours: 2,
+                    offPeakRate: 150,
+                    primeRate: 300,
+                    payout: null
+                }
+            ],
+            otherMonthMeta: {}
+        };
+
+        // =========================================================================
+        // 2. SYNCHRONIZACE SE SUPABASE + LOKÁLNÍ ZÁLOHA
+        // =========================================================================
+        function mergeWithDefaults(parsed) {
+            if (!parsed) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+            return {
+                ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
+                ...parsed,
+                rates: { ...DEFAULT_STATE.rates, ...(parsed.rates || {}) },
+                otherMonthMeta: parsed.otherMonthMeta || {}
+            };
+        }
+
+        function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return mergeWithDefaults(raw ? JSON.parse(raw) : null);
+            } catch (err) {
+                return JSON.parse(JSON.stringify(DEFAULT_STATE));
+            }
+        }
+
+        let state = loadLocalState();
+        let pendingRatesChange = null;
+
+        function setSyncBadge(statusText, type = 'neutral') {
+            const el = document.getElementById('sync-badge');
+            if (!el) return;
+            el.textContent = statusText;
+            if (type === 'ok') {
+                el.className = 'text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-700';
+            } else if (type === 'saving') {
+                el.className = 'text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-700';
+            } else if (type === 'error') {
+                el.className = 'text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-red-100 text-red-700';
+            } else {
+                el.className = 'text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-slate-200/80 text-slate-600';
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                console.warn('Uložení do localStorage selhalo:', err);
+            }
+
+            if (supabaseClient && currentUser) {
+                setSyncBadge('Ukládám...', 'saving');
+                clearTimeout(cloudSaveTimer);
+                cloudSaveTimer = setTimeout(async () => {
+                    try {
+                        const { error } = await supabaseClient
+                            .from('app_state')
+                            .upsert({
+                                user_id: currentUser.id,
+                                data: state,
+                                updated_at: new Date().toISOString()
+                            }, { onConflict: 'user_id' });
+
+                        if (error) throw error;
+                        setSyncBadge('Cloud OK', 'ok');
+                    } catch (err) {
+                        console.error('Chyba ukládání do Supabase:', err);
+                        setSyncBadge('Chyba cloudu', 'error');
+                    }
+                }, 400);
+            }
+        }
+
+        async function loadCloudStateForUser(user) {
+            setSyncBadge('Načítám...', 'saving');
+            try {
+                const { data, error } = await supabaseClient
+                    .from('app_state')
+                    .select('data')
+                    .eq('user_id', user.id)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                if (data && data.data) {
+                    state = mergeWithDefaults(data.data);
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    setSyncBadge('Cloud OK', 'ok');
+                } else {
+                    // První přihlášení – nahrajeme výchozí data do Supabase
+                    await supabaseClient.from('app_state').insert({
+                        user_id: user.id,
+                        data: state,
+                        updated_at: new Date().toISOString()
+                    });
+                    setSyncBadge('Cloud OK', 'ok');
+                }
+            } catch (err) {
+                console.error('Chyba načítání ze Supabase:', err);
+                setSyncBadge('Offline záloha', 'error');
+                showToast('Nepodařilo se načíst cloud, používám lokální kopii');
+            }
+        }
+
+        async function initApp() {
+            if (!supabaseClient) {
+                setSyncBadge('Lokální režim', 'neutral');
+                render();
+                return;
+            }
+
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session && session.user) {
+                currentUser = session.user;
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('main-app-view').classList.remove('hidden');
+                await loadCloudStateForUser(currentUser);
+                render();
+            } else {
+                document.getElementById('main-app-view').classList.add('hidden');
+                document.getElementById('auth-screen').classList.remove('hidden');
+            }
+        }
+
+        async function handleSupabaseLogin(e) {
+            e.preventDefault();
+            if (!supabaseClient) return;
+
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const errEl = document.getElementById('login-error');
+            const btn = document.getElementById('login-submit-btn');
+
+            errEl.classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = 'Přihlašuji...';
+
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            btn.disabled = false;
+            btn.textContent = 'Přihlásit se';
+
+            if (error) {
+                errEl.textContent = 'Nesprávný e-mail nebo heslo.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            currentUser = data.user;
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('main-app-view').classList.remove('hidden');
+            await loadCloudStateForUser(currentUser);
+            render();
+            showToast('Přihlášeno ke cloudu');
+        }
+
+        async function handleSupabaseLogout() {
+            if (!supabaseClient) return;
+            await supabaseClient.auth.signOut();
+            currentUser = null;
+            closeModal();
+            document.getElementById('main-app-view').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 3. VÝPOČTY A FORMÁTOVÁNÍ
+        // =========================================================================
+        function formatNumber(num) {
+            const n = Number(num) || 0;
+            return Number.isInteger(n)
+                ? n.toLocaleString('cs-CZ')
+                : n.toLocaleString('cs-CZ', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+        }
+
+        function formatCurrency(num) {
+            return `${formatNumber(num)} Kč`;
+        }
+
+        function getTodayIsoDate() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatIsoToCzechShort(isoStr) {
+            if (!isoStr || !isoStr.includes('-')) return isoStr || '';
+            const parts = isoStr.split('-');
+            if (parts.length < 3) return isoStr;
+            const day = parseInt(parts[2], 10);
+            const month = parseInt(parts[1], 10);
+            return `${day}.${month}.`;
+        }
+
+        function getMonthNumberFromIso(isoStr) {
+            if (!isoStr || !isoStr.includes('-')) return null;
+            const parts = isoStr.split('-');
+            if (parts.length < 2) return null;
+            const m = parseInt(parts[1], 10);
+            return isNaN(m) ? null : m;
+        }
+
+        function calculateOtherCourtCost(entry, overrideOffRate = null, overridePrimeRate = null) {
+            const offRate = overrideOffRate !== null ? overrideOffRate : (entry.offPeakRate ?? state.rates.otherOffPeakRate ?? 150);
+            const primeRate = overridePrimeRate !== null ? overridePrimeRate : (entry.primeRate ?? state.rates.otherPrimeRate ?? 300);
+            const hours = Number(entry.courtHours) || 0;
+
+            if (entry.rateMode === 'split') {
+                const offH = Number(entry.offPeakHours) || 0;
+                const prH = Number(entry.primeHours) || 0;
+                return (offH * offRate) + (prH * primeRate);
+            }
+            if (entry.rateMode === 'prime') {
+                return hours * primeRate;
+            }
+            return hours * offRate;
+        }
+
+        function getRadotinRowCourtRate(row) {
+            return row.courtRate !== undefined && row.courtRate !== null ? Number(row.courtRate) : state.rates.courtPerHour;
+        }
+
+        function getRadotinRowTrainerRate(row) {
+            return row.trainerRate !== undefined && row.trainerRate !== null ? Number(row.trainerRate) : state.rates.trainerPerHour;
+        }
+
+        function getMonthStats(month) {
+            let totalTrainings = 0;
+            let totalCourtHours = 0;
+            let totalCourtCost = 0;
+            let totalTrainerHours = 0;
+            let totalTrainerPayout = 0;
+            const playerTotals = {};
+            state.players.forEach(p => { playerTotals[p] = 0; });
+
+            month.rows.forEach(row => {
+                totalTrainings += Number(row.trainingsCount) || 1;
+                const ch = Number(row.courtHours) || 0;
+                const th = Number(row.trainerHours) || 0;
+                totalCourtHours += ch;
+                totalCourtCost += ch * getRadotinRowCourtRate(row);
+                totalTrainerHours += th;
+                totalTrainerPayout += th * getRadotinRowTrainerRate(row);
+
+                state.players.forEach(p => {
+                    if (row.attendance && row.attendance[p] === 'y') {
+                        playerTotals[p] += 1;
+                    }
+                });
+            });
+
+            return {
+                totalTrainings,
+                totalCourtHours,
+                totalCourtCost,
+                totalTrainerHours,
+                totalTrainerPayout,
+                playerTotals
+            };
+        }
+
+        // =========================================================================
+        // 4. HLAVNÍ VYKRESLOVÁNÍ A PŘEPÍNÁNÍ ZÁLOŽEK
+        // =========================================================================
+        function switchTab(tabName) {
+            state.activeTab = tabName;
+            saveState();
+            render();
+        }
+
+        function render() {
+            const mainEl = document.getElementById('main-content');
+            const titleEl = document.getElementById('header-title');
+            const subtitleEl = document.getElementById('header-subtitle');
+            const btnPlayers = document.getElementById('btn-players');
+            const actionBar = document.getElementById('bottom-action-bar');
+
+            const prevMainScrollTop = mainEl.scrollTop;
+
+            ['radotin', 'ostatni', 'celkem'].forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const label = btn.querySelector('span');
+                if (t === state.activeTab) {
+                    btn.className = 'flex flex-col items-center justify-center gap-0.5 py-1 text-blue-600';
+                    label.className = 'text-[11px] font-semibold';
+                } else {
+                    btn.className = 'flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400';
+                    label.className = 'text-[11px] font-medium';
+                }
+            });
+
+            if (state.activeTab === 'radotin') {
+                subtitleEl.textContent = 'Docházka & Tréninky';
+                titleEl.textContent = 'Radotín';
+                btnPlayers.classList.remove('hidden');
+                actionBar.classList.remove('hidden');
+                actionBar.innerHTML = `
+                    <button onclick="openRowModal()" class="w-full py-3.5 rounded-2xl bg-blue-600 text-white text-sm font-bold active:bg-blue-700 shadow-sm flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                        <span>Přidej trénink</span>
+                    </button>
+                `;
+                mainEl.innerHTML = renderRadotinTab();
+            } else if (state.activeTab === 'ostatni') {
+                subtitleEl.textContent = 'Individuální & Ostatní';
+                titleEl.textContent = 'Ostatní';
+                btnPlayers.classList.add('hidden');
+                actionBar.classList.remove('hidden');
+                actionBar.innerHTML = `
+                    <button onclick="openOtherModal()" class="w-full py-3.5 rounded-2xl bg-blue-600 text-white text-sm font-bold active:bg-blue-700 shadow-sm flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                        <span>Přidej záznam</span>
+                    </button>
+                `;
+                mainEl.innerHTML = renderOstatniTab();
+            } else {
+                subtitleEl.textContent = 'Finanční přehled';
+                titleEl.textContent = 'Celkem';
+                btnPlayers.classList.add('hidden');
+                actionBar.classList.add('hidden');
+                actionBar.innerHTML = '';
+                mainEl.innerHTML = renderCelkemTab();
+            }
+
+            mainEl.scrollTop = prevMainScrollTop;
+        }
+
+        // =========================================================================
+        // 5. ZÁLOŽKA 1: RADOTÍN
+        // =========================================================================
+        function renderRadotinTab() {
+            const month = state.months.find(m => m.id === state.selectedMonthId) || state.months[0];
+            if (!month) return '<p class="text-center text-slate-500 py-8">Žádný měsíc nenalezen.</p>';
+
+            const stats = getMonthStats(month);
+
+            return `
+                <!-- Výběr měsíce -->
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    ${state.months.map(m => {
+                        const active = m.id === month.id;
+                        return `
+                            <button onclick="selectMonth('${m.id}')"
+                                class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+                                    active
+                                    ? 'bg-slate-900 text-white shadow-2xs'
+                                    : 'bg-white text-slate-600 border border-slate-200/80 active:bg-slate-100'
+                                }">
+                                ${escapeHtml(m.name)}
+                            </button>
+                        `;
+                    }).join('')}
+                    <button onclick="openAddMonthModal()"
+                        class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-blue-50 text-blue-600 border border-blue-200/80 active:bg-blue-100">
+                        + Měsíc
+                    </button>
+                </div>
+
+                <!-- Souhrnné karty pro aktivní měsíc -->
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-white rounded-2xl p-2.5 border border-slate-200/70 shadow-2xs">
+                        <div class="text-[10px] font-semibold uppercase text-slate-400">Tréninky</div>
+                        <div class="text-base font-bold text-slate-900 mt-0.5">${formatNumber(stats.totalTrainings)}</div>
+                        <div class="text-[10px] text-slate-500">${formatNumber(stats.totalCourtHours)} kurthod.</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-2.5 border border-slate-200/70 shadow-2xs">
+                        <div class="text-[10px] font-semibold uppercase text-slate-400">Kurt celkem</div>
+                        <div class="text-base font-bold text-slate-900 mt-0.5">${formatNumber(stats.totalCourtCost)} <span class="text-xs font-medium">Kč</span></div>
+                        <div class="text-[10px] text-slate-500">výchozí ${state.rates.courtPerHour} Kč/h</div>
+                    </div>
+                    <div class="bg-blue-600 rounded-2xl p-2.5 text-white shadow-2xs">
+                        <div class="text-[10px] font-semibold uppercase text-blue-200">Výplata trenér</div>
+                        <div class="text-base font-bold mt-0.5">${formatNumber(stats.totalTrainerPayout)} <span class="text-xs font-medium">Kč</span></div>
+                        <div class="text-[10px] text-blue-100">${formatNumber(stats.totalTrainerHours)} h</div>
+                    </div>
+                </div>
+
+                <!-- Tabulka docházky (bez horizontálního scrollování) -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                    <div class="px-3.5 py-2.5 border-b border-slate-100">
+                        <h2 class="text-sm font-bold text-slate-900">${escapeHtml(month.name)} – Docházka</h2>
+                    </div>
+
+                    <div>
+                        <table class="w-full text-xs border-collapse table-fixed">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 font-semibold border-b border-slate-200">
+                                    <th class="py-2 pl-2.5 pr-1 text-left w-[22%]">Datum</th>
+                                    <th class="py-2 px-1 text-right w-[17%]">Kurthod.</th>
+                                    <th class="py-2 px-1 text-right w-[19%]">Kurt</th>
+                                    <th class="py-2 px-1 text-right w-[20%]">Trenerhod.</th>
+                                    <th class="py-2 pl-1.5 pr-2.5 text-left w-[22%]">Poznámka</th>
+                                </tr>
+                                <tr class="bg-slate-200/90 text-slate-900 font-bold border-b-2 border-slate-400">
+                                    <td class="py-2 pl-2.5 pr-1">CELKEM</td>
+                                    <td class="py-2 px-1 text-right">${formatNumber(stats.totalCourtHours)}</td>
+                                    <td class="py-2 px-1 text-right whitespace-nowrap">${formatNumber(stats.totalCourtCost)}</td>
+                                    <td class="py-2 px-1 text-right text-blue-700 whitespace-nowrap">${formatNumber(stats.totalTrainerPayout)}</td>
+                                    <td class="py-2 pl-1.5 pr-2.5 text-[10px] font-normal text-slate-500">(${formatNumber(stats.totalTrainerHours)} h)</td>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${month.rows.length === 0 ? `
+                                    <tr>
+                                        <td colspan="5" class="py-8 text-center text-slate-400">
+                                            V měsíci ${escapeHtml(month.name)} zatím nejsou žádné tréninky.<br>Klikni na <b>Přidej trénink</b> dole.
+                                        </td>
+                                    </tr>
+                                ` : month.rows.map(row => {
+                                    const rowCourtRate = getRadotinRowCourtRate(row);
+                                    const rowCourtCost = (Number(row.courtHours) || 0) * rowCourtRate;
+                                    return `
+                                        <tr class="hover:bg-slate-50/80">
+                                            <td onclick="openRowModal('${row.id}')" class="py-2.5 pl-2.5 pr-1 font-semibold text-slate-900 cursor-pointer whitespace-nowrap active:bg-blue-50">
+                                                <div class="flex items-center justify-between gap-0.5">
+                                                    <span>${escapeHtml(row.date)}</span>
+                                                    <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                                </div>
+                                            </td>
+                                            <td class="py-2.5 px-1 text-right text-slate-700">${formatNumber(row.courtHours)}</td>
+                                            <td class="py-2.5 px-1 text-right font-semibold text-slate-900 whitespace-nowrap">${formatNumber(rowCourtCost)}</td>
+                                            <td class="py-2.5 px-1 text-right text-slate-700">${formatNumber(row.trainerHours)}</td>
+                                            <td class="py-2.5 pl-1.5 pr-2.5 text-slate-600 truncate">${escapeHtml(row.note || '')}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Spodní řádek Faktury -->
+                    <div class="bg-[#AEB968]/45 px-3.5 py-2.5 border-t border-slate-200 flex items-center gap-2">
+                        <span class="text-xs font-bold text-slate-800 shrink-0">Faktury:</span>
+                        <input type="text"
+                            value="${escapeHtml(month.invoiceNote || '')}"
+                            onchange="updateMonthInvoiceNote(this.value)"
+                            placeholder="Zapsat poznámku k fakturám..."
+                            class="w-full bg-white/80 rounded-lg px-2.5 py-1 text-xs text-slate-800 placeholder-slate-500 border border-slate-300/60 focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 6. ZÁLOŽKA 2: OSTATNÍ
+        // =========================================================================
+        function renderOstatniTab() {
+            const sortedEntries = [...state.otherEntries].sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || ''));
+
+            let sumCourtHours = 0;
+            let sumCourtCost = 0;
+            let sumPayout = 0;
+
+            sortedEntries.forEach(e => {
+                sumCourtHours += Number(e.courtHours) || 0;
+                sumCourtCost += calculateOtherCourtCost(e);
+                if (e.payout !== null && e.payout !== '' && !isNaN(Number(e.payout))) {
+                    sumPayout += Math.max(0, Math.round(Number(e.payout)));
+                }
+            });
+
+            return `
+                <!-- Rychlé souhrnné karty -->
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-white rounded-2xl p-2.5 border border-slate-200/70 shadow-2xs">
+                        <div class="text-[10px] font-semibold uppercase text-slate-400">Kurthodiny</div>
+                        <div class="text-base font-bold text-slate-900 mt-0.5">${formatNumber(sumCourtHours)} h</div>
+                        <div class="text-[10px] text-slate-500">${sortedEntries.length} záznamů</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-2.5 border border-slate-200/70 shadow-2xs">
+                        <div class="text-[10px] font-semibold uppercase text-slate-400">Kurty celkem</div>
+                        <div class="text-base font-bold text-slate-900 mt-0.5">${formatNumber(sumCourtCost)} <span class="text-xs font-medium">Kč</span></div>
+                        <div class="text-[10px] text-slate-500">${state.rates.otherOffPeakRate} / ${state.rates.otherPrimeRate} Kč/h</div>
+                    </div>
+                    <div class="bg-blue-600 rounded-2xl p-2.5 text-white shadow-2xs">
+                        <div class="text-[10px] font-semibold uppercase text-blue-200">Výplata trenér</div>
+                        <div class="text-base font-bold mt-0.5">${formatNumber(sumPayout)} <span class="text-xs font-medium">Kč</span></div>
+                        <div class="text-[10px] text-blue-100">součet výplat</div>
+                    </div>
+                </div>
+
+                <!-- Tabulka Ostatní -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                    <div class="px-3.5 py-2.5 border-b border-slate-100">
+                        <h2 class="text-sm font-bold text-slate-900">Ostatní – Přehled záznamů</h2>
+                    </div>
+
+                    <div>
+                        <table class="w-full text-[11px] border-collapse table-fixed">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 font-semibold border-b border-slate-200">
+                                    <th class="py-2 pl-2 pr-1 text-left w-[18%]">Datum</th>
+                                    <th class="py-2 px-1 text-left w-[25%]">Popis</th>
+                                    <th class="py-2 px-0.5 text-right w-[11%]">Hod.</th>
+                                    <th class="py-2 px-0.5 text-center w-[14%]">Tarif</th>
+                                    <th class="py-2 px-1 text-right w-[15%]">Kurt</th>
+                                    <th class="py-2 pl-1 pr-2 text-right w-[17%]">Výplata</th>
+                                </tr>
+                                <tr class="bg-slate-200/90 text-slate-900 font-bold border-b-2 border-slate-400">
+                                    <td class="py-2 pl-2 pr-1" colspan="2">CELKEM</td>
+                                    <td class="py-2 px-0.5 text-right">${formatNumber(sumCourtHours)}</td>
+                                    <td class="py-2 px-0.5 text-center text-[10px] font-normal text-slate-500">—</td>
+                                    <td class="py-2 px-1 text-right whitespace-nowrap">${formatNumber(sumCourtCost)}</td>
+                                    <td class="py-2 pl-1 pr-2 text-right text-blue-700 whitespace-nowrap">${formatNumber(sumPayout)}</td>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${sortedEntries.length === 0 ? `
+                                    <tr>
+                                        <td colspan="6" class="py-8 text-center text-slate-400">
+                                            Zatím tu nejsou žádné záznamy.<br>Klikni na <b>Přidej záznam</b> dole.
+                                        </td>
+                                    </tr>
+                                ` : sortedEntries.map(e => {
+                                    const kurt = calculateOtherCourtCost(e);
+                                    const hasPayout = e.payout !== null && e.payout !== '' && !isNaN(Number(e.payout));
+                                    const isPrime = e.rateMode === 'prime';
+                                    const isSplit = e.rateMode === 'split';
+
+                                    let rateBadgeHtml = '';
+                                    if (isSplit) {
+                                        rateBadgeHtml = `<span class="inline-block px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-purple-100 text-purple-800 whitespace-nowrap">Kombi</span>`;
+                                    } else {
+                                        rateBadgeHtml = `
+                                            <span class="inline-block px-1.5 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap ${
+                                                isPrime
+                                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                                : 'bg-sky-100 text-sky-900 border border-sky-200'
+                                            }">
+                                                ${isPrime ? 'Prime' : 'Low'}
+                                            </span>
+                                        `;
+                                    }
+
+                                    return `
+                                        <tr class="hover:bg-slate-50/80">
+                                            <td onclick="openOtherModal('${e.id}')" class="py-2.5 pl-2 pr-1 font-semibold text-slate-900 cursor-pointer whitespace-nowrap active:bg-blue-50">
+                                                <div class="flex items-center justify-between gap-0.5">
+                                                    <span>${formatIsoToCzechShort(e.isoDate)}</span>
+                                                    <svg class="w-2.5 h-2.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                                </div>
+                                            </td>
+                                            <td class="py-2.5 px-1 text-slate-700 truncate">
+                                                ${e.description ? escapeHtml(e.description) : '<span class="text-slate-300 italic">—</span>'}
+                                            </td>
+                                            <td class="py-2.5 px-0.5 text-right text-slate-700">${formatNumber(e.courtHours)}</td>
+                                            <td class="py-2.5 px-0.5 text-center">${rateBadgeHtml}</td>
+                                            <td class="py-2.5 px-1 text-right font-semibold text-slate-900 whitespace-nowrap">${formatNumber(kurt)}</td>
+                                            <td class="py-2.5 pl-1 pr-2 text-right font-semibold whitespace-nowrap ${hasPayout ? 'text-slate-900' : 'text-slate-300'}">
+                                                ${hasPayout ? formatNumber(Number(e.payout)) : '—'}
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 7. ZÁLOŽKA 3: CELKEM (3 přehledové tabulky)
+        // =========================================================================
+        function renderCelkemTab() {
+            let grandRadotinHours = 0;
+            let grandRadotinPayout = 0;
+            let grandCourtsHours = 0;
+            let grandCourtsCost = 0;
+
+            const otherByMonthNumber = {};
+            let grandOtherCourtCost = 0;
+            let grandOtherPayout = 0;
+
+            state.otherEntries.forEach(e => {
+                const mNum = getMonthNumberFromIso(e.isoDate);
+                if (!mNum) return;
+                if (!otherByMonthNumber[mNum]) {
+                    otherByMonthNumber[mNum] = { courtHours: 0, courtCost: 0, payout: 0, count: 0 };
+                }
+                const ch = Number(e.courtHours) || 0;
+                const cc = calculateOtherCourtCost(e);
+                const py = (e.payout !== null && e.payout !== '' && !isNaN(Number(e.payout)))
+                    ? Math.max(0, Math.round(Number(e.payout)))
+                    : 0;
+
+                otherByMonthNumber[mNum].courtHours += ch;
+                otherByMonthNumber[mNum].courtCost += cc;
+                otherByMonthNumber[mNum].payout += py;
+                otherByMonthNumber[mNum].count += 1;
+
+                grandOtherCourtCost += cc;
+                grandOtherPayout += py;
+            });
+
+            const monthlySummary = state.months.map(m => {
+                const st = getMonthStats(m);
+                const mNum = m.monthNumber || (CZECH_MONTH_NAMES.findIndex(n => m.name.toLowerCase().startsWith(n.toLowerCase())) + 1);
+                const otherStats = otherByMonthNumber[mNum] || { courtHours: 0, courtCost: 0, payout: 0, count: 0 };
+
+                grandRadotinHours += st.totalTrainerHours;
+                grandRadotinPayout += st.totalTrainerPayout;
+                grandCourtsHours += st.totalCourtHours;
+                grandCourtsCost += st.totalCourtCost;
+
+                return { month: m, mNum, stats: st, otherStats };
+            });
+
+            const table3MonthNumbers = new Set(monthlySummary.map(x => x.mNum).filter(Boolean));
+            Object.keys(otherByMonthNumber).forEach(k => table3MonthNumbers.add(Number(k)));
+            const sortedTable3Months = Array.from(table3MonthNumbers).sort((a, b) => a - b);
+
+            return `
+                <!-- Celkový finanční přehled -->
+                <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-2xs flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Celková výplata (všechny měsíce)</div>
+                        <div class="text-2xl font-bold mt-0.5">${formatCurrency(grandRadotinPayout + grandOtherPayout)}</div>
+                    </div>
+                    <div class="text-right text-xs text-slate-300 space-y-0.5">
+                        <div>Radotín: <b class="text-white">${formatCurrency(grandRadotinPayout)}</b></div>
+                        <div>Ostatní: <b class="text-white">${formatCurrency(grandOtherPayout)}</b></div>
+                    </div>
+                </div>
+
+                <!-- TABULKA 1: Výplata Radotín -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                    <div class="px-3.5 py-2.5 border-b border-slate-100">
+                        <h2 class="text-sm font-bold text-slate-900">1. Výplata Radotín</h2>
+                        <p class="text-[11px] text-slate-400">Automaticky ze sloupce Trenerhodina × ${state.rates.trainerPerHour} Kč</p>
+                    </div>
+                    <div>
+                        <table class="w-full text-xs border-collapse table-fixed">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 font-semibold border-b border-slate-200">
+                                    <th class="py-2 pl-2 pr-1 text-left w-[22%]">Měsíc</th>
+                                    <th class="py-2 px-1 text-right w-[12%]">Hod.</th>
+                                    <th class="py-2 px-1 text-right w-[22%]">Výplata</th>
+                                    <th class="py-2 px-0.5 text-center w-[12%]">Stav</th>
+                                    <th class="py-2 pl-1 pr-2 text-right w-[32%]">Faktura</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${monthlySummary.map(item => `
+                                    <tr>
+                                        <td onclick="goToRadotinMonth('${item.month.id}')" class="py-2.5 pl-2 pr-1 font-semibold text-blue-600 cursor-pointer truncate">${escapeHtml(item.month.name)}</td>
+                                        <td class="py-2.5 px-1 text-right text-slate-600">${formatNumber(item.stats.totalTrainerHours)}</td>
+                                        <td class="py-2.5 px-1 text-right font-bold text-slate-900 whitespace-nowrap">${formatNumber(item.stats.totalTrainerPayout)} Kč</td>
+                                        <td class="py-2.5 px-0.5 text-center">
+                                            <button onclick="toggleMonthFlag('${item.month.id}', 'radotinPaid')"
+                                                class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                                                    item.month.radotinPaid
+                                                    ? 'bg-emerald-100 text-emerald-800'
+                                                    : 'bg-slate-100 text-slate-600'
+                                                }">
+                                                ${item.month.radotinPaid ? 'Ano' : 'Ne'}
+                                            </button>
+                                        </td>
+                                        <td class="py-2 pl-1 pr-2">
+                                            <div class="flex items-center justify-end gap-1">
+                                                <input type="text"
+                                                    value="${escapeHtml(item.month.radotinInvoiceNo || '')}"
+                                                    onchange="updateMonthField('${item.month.id}', 'radotinInvoiceNo', this.value)"
+                                                    placeholder="č. fak."
+                                                    class="w-12 bg-slate-50 border border-slate-200 rounded px-1 py-1 text-[10px] focus:outline-none focus:border-blue-500">
+                                                <button onclick="openInvoiceModal('${item.month.id}')"
+                                                    title="Vygenerovat fakturu"
+                                                    class="px-1.5 py-1 rounded bg-blue-50 text-blue-600 border border-blue-200/80 active:bg-blue-100 flex items-center gap-0.5 text-[10px] font-semibold shrink-0">
+                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                                    <span>PDF</span>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                                <tr class="bg-slate-100 font-bold text-slate-900 border-t border-slate-300">
+                                    <td class="py-2 pl-2 pr-1">CELKEM</td>
+                                    <td class="py-2 px-1 text-right">${formatNumber(grandRadotinHours)}</td>
+                                    <td class="py-2 px-1 text-right text-blue-700 whitespace-nowrap">${formatCurrency(grandRadotinPayout)}</td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TABULKA 2: Kurty Radotín -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                    <div class="px-3.5 py-2.5 border-b border-slate-100">
+                        <h2 class="text-sm font-bold text-slate-900">2. Kurty Radotín</h2>
+                        <p class="text-[11px] text-slate-400">Součet kurthodin × ${state.rates.courtPerHour} Kč za měsíc</p>
+                    </div>
+                    <div>
+                        <table class="w-full text-xs border-collapse table-fixed">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 font-semibold border-b border-slate-200">
+                                    <th class="py-2 pl-2.5 pr-1 text-left w-[24%]">Měsíc</th>
+                                    <th class="py-2 px-1 text-right w-[16%]">Hod.</th>
+                                    <th class="py-2 px-1 text-right w-[23%]">Částka</th>
+                                    <th class="py-2 px-0.5 text-center w-[13%]">Stav</th>
+                                    <th class="py-2 pl-1 pr-2.5 text-left w-[24%]">Faktura</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${monthlySummary.map(item => `
+                                    <tr>
+                                        <td onclick="goToRadotinMonth('${item.month.id}')" class="py-2.5 pl-2.5 pr-1 font-semibold text-slate-900 cursor-pointer truncate">${escapeHtml(item.month.name)}</td>
+                                        <td class="py-2.5 px-1 text-right text-slate-600">${formatNumber(item.stats.totalCourtHours)}</td>
+                                        <td class="py-2.5 px-1 text-right font-bold text-slate-900 whitespace-nowrap">${formatNumber(item.stats.totalCourtCost)} Kč</td>
+                                        <td class="py-2.5 px-0.5 text-center">
+                                            <button onclick="toggleMonthFlag('${item.month.id}', 'courtsPaid')"
+                                                class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                                                    item.month.courtsPaid
+                                                    ? 'bg-emerald-100 text-emerald-800'
+                                                    : 'bg-slate-100 text-slate-600'
+                                                }">
+                                                ${item.month.courtsPaid ? 'Ano' : 'Ne'}
+                                            </button>
+                                        </td>
+                                        <td class="py-2 pl-1 pr-2.5">
+                                            <input type="text"
+                                                value="${escapeHtml(item.month.courtsInvoiceNo || '')}"
+                                                onchange="updateMonthField('${item.month.id}', 'courtsInvoiceNo', this.value)"
+                                                placeholder="č. fak."
+                                                class="w-full bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[10px] focus:outline-none focus:border-blue-500">
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                                <tr class="bg-slate-100 font-bold text-slate-900 border-t border-slate-300">
+                                    <td class="py-2 pl-2.5 pr-1">CELKEM</td>
+                                    <td class="py-2 px-1 text-right">${formatNumber(grandCourtsHours)}</td>
+                                    <td class="py-2 px-1 text-right whitespace-nowrap">${formatCurrency(grandCourtsCost)}</td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TABULKA 3: Ostatní – Souhrn podle měsíců -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                    <div class="px-3.5 py-2.5 border-b border-slate-100">
+                        <h2 class="text-sm font-bold text-slate-900">3. Ostatní – Souhrn podle měsíců</h2>
+                        <p class="text-[11px] text-slate-400">Automaticky počítáno podle data záznamů ze záložky Ostatní</p>
+                    </div>
+                    <div>
+                        <table class="w-full text-xs border-collapse table-fixed">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 font-semibold border-b border-slate-200">
+                                    <th class="py-2 pl-2.5 pr-1 text-left w-[22%]">Měsíc</th>
+                                    <th class="py-2 px-1 text-right w-[21%]">Kurty</th>
+                                    <th class="py-2 px-1 text-right w-[22%]">Výplata</th>
+                                    <th class="py-2 px-0.5 text-center w-[13%]">Stav</th>
+                                    <th class="py-2 pl-1 pr-2.5 text-left w-[22%]">Faktura</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${sortedTable3Months.map(mNum => {
+                                    const mObj = state.months.find(m => m.monthNumber === mNum);
+                                    const monthName = mObj ? mObj.name : (CZECH_MONTH_NAMES[mNum - 1] || `Měsíc ${mNum}`);
+                                    const st = otherByMonthNumber[mNum] || { courtHours: 0, courtCost: 0, payout: 0 };
+                                    const meta = mObj || (state.otherMonthMeta[mNum] || { otherPaid: false, otherInvoiceNo: '' });
+
+                                    return `
+                                        <tr>
+                                            <td onclick="switchTab('ostatni')" class="py-2.5 pl-2.5 pr-1 font-semibold text-blue-600 cursor-pointer truncate">${escapeHtml(monthName)}</td>
+                                            <td class="py-2.5 px-1 text-right text-slate-700 whitespace-nowrap">${formatNumber(st.courtCost)} Kč</td>
+                                            <td class="py-2.5 px-1 text-right font-bold text-slate-900 whitespace-nowrap">${formatNumber(st.payout)} Kč</td>
+                                            <td class="py-2.5 px-0.5 text-center">
+                                                <button onclick="toggleOtherMonthPaid(${mNum})"
+                                                    class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                                                        meta.otherPaid
+                                                        ? 'bg-emerald-100 text-emerald-800'
+                                                        : 'bg-slate-100 text-slate-600'
+                                                    }">
+                                                    ${meta.otherPaid ? 'Ano' : 'Ne'}
+                                                </button>
+                                            </td>
+                                            <td class="py-2 pl-1 pr-2.5">
+                                                <input type="text"
+                                                    value="${escapeHtml(meta.otherInvoiceNo || '')}"
+                                                    onchange="updateOtherMonthInvoice(${mNum}, this.value)"
+                                                    placeholder="č. fak."
+                                                    class="w-full bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[10px] focus:outline-none focus:border-blue-500">
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                                <tr class="bg-slate-100 font-bold text-slate-900 border-t border-slate-300">
+                                    <td class="py-2 pl-2.5 pr-1">CELKEM</td>
+                                    <td class="py-2 px-1 text-right whitespace-nowrap">${formatNumber(grandOtherCourtCost)} Kč</td>
+                                    <td class="py-2 px-1 text-right text-blue-700 whitespace-nowrap">${formatCurrency(grandOtherPayout)}</td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 8. INTERAKCE V TABULKÁCH
+        // =========================================================================
+        function selectMonth(monthId) {
+            state.selectedMonthId = monthId;
+            saveState();
+            render();
+        }
+
+        function goToRadotinMonth(monthId) {
+            state.selectedMonthId = monthId;
+            state.activeTab = 'radotin';
+            saveState();
+            render();
+        }
+
+        function updateMonthInvoiceNote(val) {
+            const month = state.months.find(m => m.id === state.selectedMonthId);
+            if (!month) return;
+            month.invoiceNote = val;
+            saveState();
+            showToast('Poznámka k fakturám uložena');
+        }
+
+        function toggleOtherMonthPaid(mNum) {
+            const mObj = state.months.find(m => m.monthNumber === mNum);
+            if (mObj) {
+                mObj.otherPaid = !mObj.otherPaid;
+            } else {
+                if (!state.otherMonthMeta[mNum]) state.otherMonthMeta[mNum] = { otherPaid: false, otherInvoiceNo: '' };
+                state.otherMonthMeta[mNum].otherPaid = !state.otherMonthMeta[mNum].otherPaid;
+            }
+            saveState();
+            render();
+        }
+
+        function updateOtherMonthInvoice(mNum, val) {
+            const mObj = state.months.find(m => m.monthNumber === mNum);
+            if (mObj) {
+                mObj.otherInvoiceNo = val;
+            } else {
+                if (!state.otherMonthMeta[mNum]) state.otherMonthMeta[mNum] = { otherPaid: false, otherInvoiceNo: '' };
+                state.otherMonthMeta[mNum].otherInvoiceNo = val;
+            }
+            saveState();
+            showToast('Faktura uložena');
+        }
+
+        function toggleMonthFlag(monthId, field) {
+            const m = state.months.find(x => x.id === monthId);
+            if (!m) return;
+            m[field] = !m[field];
+            saveState();
+            render();
+        }
+
+        function updateMonthField(monthId, field, value) {
+            const m = state.months.find(x => x.id === monthId);
+            if (!m) return;
+            m[field] = value;
+            saveState();
+            showToast('Faktura uložena');
+        }
+
+        // =========================================================================
+        // 8B. GENERÁTOR FAKTURY (Podle vzoru z Numbers – Tabulka 1)
+        // =========================================================================
+        function formatCzechLongDate(dateObj) {
+            return `${dateObj.getDate()}. ${dateObj.getMonth() + 1}. ${dateObj.getFullYear()}`;
+        }
+
+        function openInvoiceModal(monthId) {
+            const month = state.months.find(m => m.id === monthId);
+            if (!month) return;
+
+            const stats = getMonthStats(month);
+            const today = new Date();
+            const dueDate = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+            const issueDateStr = formatCzechLongDate(today);
+            const dueDateStr = formatCzechLongDate(dueDate);
+            const monthLower = month.name.toLowerCase();
+            const yearNum = today.getFullYear();
+
+            const defaultInvNo = (month.radotinInvoiceNo && month.radotinInvoiceNo.trim() !== '')
+                ? month.radotinInvoiceNo.trim()
+                : `${yearNum}${String(month.monthNumber || (today.getMonth() + 1)).padStart(2, '0')}`;
+
+            const hours = stats.totalTrainerHours;
+            const unitPrice = state.rates.trainerPerHour || 670;
+            const totalAmount = hours * unitPrice;
+
+            openModal(`
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Náhled faktury – ${escapeHtml(month.name)}</h3>
+                        <p class="text-[11px] text-slate-500">Buňky C1, C20 a F26 se propisují automaticky</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                </div>
+
+                <div class="bg-white rounded-2xl p-3 border border-slate-200/80 mb-3 flex items-center justify-between gap-3">
+                    <label for="inv-modal-number" class="text-xs font-semibold text-slate-700 shrink-0">Číslo faktury (C1 / C20):</label>
+                    <input id="inv-modal-number" type="text"
+                        value="${escapeHtml(defaultInvNo)}"
+                        oninput="syncInvoiceNumberLive('${month.id}', this.value)"
+                        placeholder="např. 202611"
+                        class="w-36 bg-slate-100 rounded-xl px-3 py-1.5 text-sm font-bold text-right text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div id="invoice-document-preview" class="bg-white rounded-2xl p-4 border border-slate-300 shadow-2xs text-[11px] text-slate-800 space-y-3">
+                    <div class="flex items-center justify-between border-b-2 border-slate-800 pb-2">
+                        <span class="font-bold text-xs tracking-wide uppercase text-slate-900">FAKTURA - DAŇOVÝ DOKLAD č.</span>
+                        <span id="inv-cell-c1" class="font-bold text-sm text-blue-700 bg-blue-50 px-2 py-0.5 rounded">${escapeHtml(defaultInvNo)}</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 text-[10px] leading-snug">
+                        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
+                            <div class="font-bold text-slate-500 uppercase mb-1">Dodavatel</div>
+                            <div class="font-bold text-slate-900 text-[11px]">Jakub Bitman</div>
+                            <div>Za hájovnou 634/3</div>
+                            <div>148 00 Praha 4 - Kunratice</div>
+                            <div class="mt-1 text-slate-500">Neplátce DPH</div>
+                            <div class="mt-1.5 pt-1.5 border-t border-slate-200/80 space-y-0.5">
+                                <div>Tel.: 737 621 443</div>
+                                <div>jakubbitman@gmail.com</div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
+                            <div class="font-bold text-slate-500 uppercase mb-1">Odběratel</div>
+                            <div class="font-bold text-slate-900 text-[11px]">Tělocvičná jednota TJ Sokol Radotín</div>
+                            <div>Vykoukových 622/2</div>
+                            <div>153 00, Praha 4</div>
+                            <div class="mt-1 font-medium text-slate-700">IČ / DIČ: CZ00674346</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200/70 text-[10px]">
+                        <div class="space-y-1">
+                            <div><span class="text-slate-500">Banka:</span> <b>mBank</b></div>
+                            <div><span class="text-slate-500">Účet:</span> <b>670100-2201519334/6210</b></div>
+                            <div><span class="text-slate-500">Forma úhrady:</span> <b>Převodem</b></div>
+                        </div>
+                        <div class="space-y-1 text-right">
+                            <div><span class="text-slate-500">Var. symbol (C20):</span> <b id="inv-cell-c20" class="text-blue-700">${escapeHtml(defaultInvNo)}</b></div>
+                            <div><span class="text-slate-500">Datum vystavení:</span> <b>${escapeHtml(issueDateStr)}</b></div>
+                            <div><span class="text-slate-500">Datum splatnosti:</span> <b>${escapeHtml(dueDateStr)}</b></div>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="bg-slate-100 px-2.5 py-1.5 font-semibold text-[10px] text-slate-600 border-b border-slate-200">
+                            Fakturuji Vám:
+                        </div>
+                        <div class="p-2.5 space-y-2">
+                            <div class="font-semibold text-slate-900">
+                                Za badmintonovou přípravu mládeže - ${escapeHtml(monthLower)} ${yearNum}
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 pt-1.5 border-t border-slate-100 text-[10px]">
+                                <div>
+                                    <span class="text-slate-400 block">Počet hodin (F26)</span>
+                                    <span class="font-bold text-slate-900 text-xs">${formatNumber(hours)} h</span>
+                                </div>
+                                <div class="text-center">
+                                    <span class="text-slate-400 block">Jednotková cena</span>
+                                    <span class="font-bold text-slate-900 text-xs">${formatNumber(unitPrice)} Kč</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-slate-400 block">Celkem</span>
+                                    <span class="font-bold text-blue-700 text-xs">${formatCurrency(totalAmount)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 text-white rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                        <span class="font-bold text-xs uppercase tracking-wide">CELKEM K ÚHRADĚ</span>
+                        <span class="font-bold text-base">${formatCurrency(totalAmount)}</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 mt-3">
+                    <button type="button" onclick="downloadInvoiceCsv('${month.id}')"
+                        class="py-3 rounded-xl bg-white border border-slate-300 text-slate-800 font-semibold text-xs active:bg-slate-100 flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        <span>Stáhnout CSV (Excel)</span>
+                    </button>
+                    <button type="button" onclick="printInvoiceWindow('${month.id}')"
+                        class="py-3 rounded-xl bg-blue-600 text-white font-semibold text-xs active:bg-blue-700 shadow-2xs flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        <span>Tisk / PDF</span>
+                    </button>
+                </div>
+            `);
+        }
+
+        function syncInvoiceNumberLive(monthId, val) {
+            const month = state.months.find(m => m.id === monthId);
+            if (month) {
+                month.radotinInvoiceNo = val;
+                saveState();
+            }
+            const c1 = document.getElementById('inv-cell-c1');
+            const c20 = document.getElementById('inv-cell-c20');
+            if (c1) c1.textContent = val || '—';
+            if (c20) c20.textContent = val || '—';
+            renderWithoutClosingModal();
+        }
+
+        function renderWithoutClosingModal() {
+            const mainEl = document.getElementById('main-content');
+            if (state.activeTab === 'celkem') {
+                const prevScroll = mainEl.scrollTop;
+                mainEl.innerHTML = renderCelkemTab();
+                mainEl.scrollTop = prevScroll;
+            }
+        }
+
+        function downloadInvoiceCsv(monthId) {
+            const month = state.months.find(m => m.id === monthId);
+            if (!month) return;
+            const stats = getMonthStats(month);
+            const today = new Date();
+            const dueDate = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
+            const invNo = document.getElementById('inv-modal-number')?.value.trim() || month.radotinInvoiceNo || '';
+            const hours = stats.totalTrainerHours;
+            const unitPrice = state.rates.trainerPerHour || 670;
+            const total = hours * unitPrice;
+
+            const rows = [
+                ['FAKTURA - DAŇOVÝ DOKLAD č.', '', invNo],
+                ['Dodavatel:', 'Jakub Bitman', 'Odběratel:', 'Tělocvičná jednota TJ Sokol Radotín'],
+                ['Adresa:', 'Za hájovnou 634/3, 148 00 Praha 4', 'Adresa:', 'Vykoukových 622/2, 153 00 Praha 4'],
+                ['Neplátce DPH', '', 'IČ:', 'CZ00674346'],
+                ['Banka:', 'mBank', 'Variabilní symbol:', invNo],
+                ['Číslo účtu:', '670100-2201519334/6210', 'Datum vystavení:', formatCzechLongDate(today)],
+                ['Forma úhrady:', 'Převodem', 'Datum splatnosti:', formatCzechLongDate(dueDate)],
+                [],
+                ['Popis položky', 'Počet hodin', 'Jednotková cena', 'Celkem'],
+                [`Za badmintonovou přípravu mládeže - ${month.name.toLowerCase()} ${today.getFullYear()}`, String(hours).replace('.', ','), unitPrice, total],
+                [],
+                ['CELKEM K ÚHRADĚ', '', '', total]
+            ];
+
+            const csvContent = '\uFEFF' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Faktura_${invNo || month.name}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('CSV soubor faktury stažen');
+        }
+
+        function printInvoiceWindow(monthId) {
+            const month = state.months.find(m => m.id === monthId);
+            if (!month) return;
+            const stats = getMonthStats(month);
+            const today = new Date();
+            const dueDate = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
+            const invNo = document.getElementById('inv-modal-number')?.value.trim() || month.radotinInvoiceNo || '';
+            const hours = stats.totalTrainerHours;
+            const unitPrice = state.rates.trainerPerHour || 670;
+            const total = hours * unitPrice;
+
+            const printWin = window.open('', '_blank', 'width=800,height=900');
+            if (!printWin) {
+                showToast('Povol vyskakovací okna pro tisk PDF');
+                return;
+            }
+            printWin.document.write(`
+                <!DOCTYPE html>
+                <html lang="cs">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Faktura ${escapeHtml(invNo)}</title>
+                    <style>
+                        body { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; color: #111; padding: 40px; max-width: 720px; margin: 0 auto; font-size: 13px; }
+                        .header { display: flex; justify-content: space-between; border-bottom: 2px solid #111; padding-bottom: 10px; font-size: 18px; font-weight: bold; margin-bottom: 24px; }
+                        .grid { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+                        .box { flex: 1; border: 1px solid #ccc; padding: 14px; border-radius: 6px; line-height: 1.5; }
+                        .box-title { font-size: 11px; text-transform: uppercase; color: #666; font-weight: bold; margin-bottom: 6px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                        th, td { border: 1px solid #ccc; padding: 10px; text-align: left; }
+                        th { background: #f3f4f6; }
+                        .right { text-align: right; }
+                        .total-bar { margin-top: 24px; background: #f3f4f6; border: 2px solid #111; padding: 14px; display: flex; justify-content: space-between; font-size: 16px; font-weight: bold; }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <span>FAKTURA - DAŇOVÝ DOKLAD č.</span>
+                        <span>${escapeHtml(invNo)}</span>
+                    </div>
+                    <div class="grid">
+                        <div class="box">
+                            <div class="box-title">Dodavatel</div>
+                            <strong>Jakub Bitman</strong><br>
+                            Za hájovnou 634/3<br>
+                            148 00 Praha 4 - Kunratice<br>
+                            <em>Neplátce DPH</em><br><br>
+                            Telefon: 737 621 443<br>
+                            E-mail: jakubbitman@gmail.com
+                        </div>
+                        <div class="box">
+                            <div class="box-title">Odběratel</div>
+                            <strong>Tělocvičná jednota TJ Sokol Radotín</strong><br>
+                            Vykoukových 622/2<br>
+                            153 00, Praha 4<br><br>
+                            IČ: CZ00674346
+                        </div>
+                    </div>
+                    <div class="grid">
+                        <div class="box">
+                            Banka: <strong>mBank</strong><br>
+                            Číslo účtu: <strong>670100-2201519334</strong><br>
+                            Kód banky: <strong>6210</strong><br>
+                            Forma úhrady: <strong>Převodem</strong>
+                        </div>
+                        <div class="box">
+                            Variabilní symbol: <strong>${escapeHtml(invNo)}</strong><br>
+                            Datum vystavení: <strong>${escapeHtml(formatCzechLongDate(today))}</strong><br>
+                            Datum splatnosti: <strong>${escapeHtml(formatCzechLongDate(dueDate))}</strong>
+                        </div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fakturuji Vám</th>
+                                <th class="right">Počet hodin</th>
+                                <th class="right">Jednotková cena</th>
+                                <th class="right">Celkem</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Za badmintonovou přípravu mládeže - ${escapeHtml(month.name.toLowerCase())} ${today.getFullYear()}</td>
+                                <td class="right">${formatNumber(hours)}</td>
+                                <td class="right">${formatNumber(unitPrice)} Kč</td>
+                                <td class="right"><strong>${formatCurrency(total)}</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="total-bar">
+                        <span>CELKEM K ÚHRADĚ</span>
+                        <span>${formatCurrency(total)}</span>
+                    </div>
+                    <script>window.onload = function() { window.print(); };<\/script>
+                </body>
+                </html>
+            `);
+            printWin.document.close();
+        }
+
+        // =========================================================================
+        // 9. MODALY (Radotín řádek, Ostatní záznam, Nastavení, Hráči, Měsíc)
+        // =========================================================================
+        function openRowModal(rowId = null) {
+            const month = state.months.find(m => m.id === state.selectedMonthId);
+            if (!month) return;
+
+            const isEdit = Boolean(rowId);
+            const existing = isEdit ? month.rows.find(r => r.id === rowId) : null;
+            const today = new Date();
+            const defaultShortDate = `${today.getDate()}.${today.getMonth() + 1}.`;
+
+            const defaultAttendance = {};
+            state.players.forEach(p => { defaultAttendance[p] = 'x'; });
+
+            const data = existing || {
+                date: defaultShortDate,
+                trainingsCount: 1,
+                courtHours: 1.5,
+                courtRate: state.rates.courtPerHour,
+                trainerHours: 1.5,
+                trainerRate: state.rates.trainerPerHour,
+                note: '',
+                attendance: defaultAttendance
+            };
+
+            const courtRate = getRadotinRowCourtRate(data);
+            const trainerRate = getRadotinRowTrainerRate(data);
+
+            openModal(`
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Upravit trénink' : 'Nový trénink (Radotín)'}</h3>
+                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                </div>
+                <form onsubmit="saveTrainingRow(event, '${rowId || ''}')" class="space-y-3">
+                    <input type="hidden" id="f-count" value="${data.trainingsCount || 1}">
+                    <input type="hidden" id="f-court-rate" value="${courtRate}">
+                    <input type="hidden" id="f-trainer-rate" value="${trainerRate}">
+
+                    <div class="bg-white rounded-2xl p-3 space-y-3 border border-slate-200/80">
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Datum</label>
+                                <input id="f-date" type="text" required value="${escapeHtml(data.date)}" placeholder="10.11."
+                                    class="w-full bg-slate-100 rounded-xl px-2.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Kurthodina</label>
+                                <input id="f-court" type="number" step="0.5" min="0" required value="${data.courtHours}"
+                                    class="w-full bg-slate-100 rounded-xl px-2.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Trenerhodina</label>
+                                <input id="f-trainer" type="number" step="0.5" min="0" required value="${data.trainerHours}"
+                                    class="w-full bg-slate-100 rounded-xl px-2.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Poznámka (volitelné)</label>
+                            <input id="f-note" type="text" value="${escapeHtml(data.note || '')}" placeholder="např. Rodina, Hrací..."
+                                class="w-full bg-slate-100 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1.5">Docházka hráčů (klepnutím vyber přítomné)</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                ${state.players.map(p => {
+                                    const isPresent = data.attendance && data.attendance[p] === 'y';
+                                    return `
+                                        <label class="cursor-pointer select-none">
+                                            <input type="checkbox" name="player-att" value="${escapeHtml(p)}" ${isPresent ? 'checked' : ''} class="peer hidden">
+                                            <div class="px-2.5 py-2 rounded-xl border text-center text-xs font-bold transition-all
+                                                border-slate-200 bg-slate-50 text-slate-500
+                                                peer-checked:bg-emerald-500 peer-checked:text-white peer-checked:border-emerald-600">
+                                                ${escapeHtml(p)}
+                                            </div>
+                                        </label>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        ${isEdit ? `
+                            <button type="button" onclick="deleteTrainingRow('${rowId}')" class="px-4 py-3 rounded-xl bg-red-100 text-red-700 font-semibold text-sm active:bg-red-200">Smazat</button>
+                        ` : ''}
+                        <button type="submit" class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-semibold text-sm active:bg-blue-700 shadow-2xs">Uložit trénink</button>
+                    </div>
+                </form>
+            `);
+        }
+
+        function saveTrainingRow(e, rowId) {
+            e.preventDefault();
+            const month = state.months.find(m => m.id === state.selectedMonthId);
+            if (!month) return;
+
+            const attendance = {};
+            state.players.forEach(p => { attendance[p] = 'x'; });
+            document.querySelectorAll('input[name="player-att"]:checked').forEach(cb => {
+                attendance[cb.value] = 'y';
+            });
+
+            const payload = {
+                id: rowId || 'row-' + Date.now(),
+                date: document.getElementById('f-date').value.trim(),
+                trainingsCount: parseFloat(document.getElementById('f-count').value) || 1,
+                courtHours: parseFloat(document.getElementById('f-court').value) || 0,
+                courtRate: Math.max(0, parseFloat(document.getElementById('f-court-rate').value) || 0),
+                trainerHours: parseFloat(document.getElementById('f-trainer').value) || 0,
+                trainerRate: Math.max(0, parseFloat(document.getElementById('f-trainer-rate').value) || 0),
+                note: document.getElementById('f-note').value.trim(),
+                attendance
+            };
+
+            if (rowId) {
+                const idx = month.rows.findIndex(r => r.id === rowId);
+                if (idx !== -1) month.rows[idx] = payload;
+            } else {
+                month.rows.push(payload);
+            }
+
+            saveState();
+            closeModal();
+            render();
+            showToast(rowId ? 'Trénink upraven' : 'Trénink přidán');
+        }
+
+        function deleteTrainingRow(rowId) {
+            const month = state.months.find(m => m.id === state.selectedMonthId);
+            if (!month) return;
+            month.rows = month.rows.filter(r => r.id !== rowId);
+            saveState();
+            closeModal();
+            render();
+            showToast('Řádek smazán');
+        }
+
+        function openOtherModal(entryId = null) {
+            const isEdit = Boolean(entryId);
+            const existing = isEdit ? state.otherEntries.find(e => e.id === entryId) : null;
+
+            const data = existing || {
+                isoDate: getTodayIsoDate(),
+                description: '',
+                courtHours: 1,
+                rateMode: 'prime',
+                offPeakHours: 0.5,
+                primeHours: 0.5,
+                offPeakRate: state.rates.otherOffPeakRate ?? 150,
+                primeRate: state.rates.otherPrimeRate ?? 300,
+                payout: ''
+            };
+
+            const entryOffRate = data.offPeakRate ?? state.rates.otherOffPeakRate ?? 150;
+            const entryPrimeRate = data.primeRate ?? state.rates.otherPrimeRate ?? 300;
+            const initialKurt = calculateOtherCourtCost(data, entryOffRate, entryPrimeRate);
+            const payoutDisplay = (data.payout !== null && data.payout !== '' && !isNaN(Number(data.payout)))
+                ? Math.max(0, Math.round(Number(data.payout)))
+                : '';
+
+            openModal(`
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Upravit záznam' : 'Nový záznam (Ostatní)'}</h3>
+                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                </div>
+                <form onsubmit="saveOtherEntry(event, '${entryId || ''}')" class="space-y-3">
+                    <input type="hidden" id="o-offpeak-rate" value="${entryOffRate}">
+                    <input type="hidden" id="o-prime-rate" value="${entryPrimeRate}">
+                    <div class="bg-white rounded-2xl p-3 space-y-3 border border-slate-200/80">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Datum</label>
+                                <input id="o-date" type="date" required value="${escapeHtml(data.isoDate)}"
+                                    class="w-full bg-slate-100 rounded-xl px-2.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Kurthodina</label>
+                                <input id="o-court" type="number" step="0.5" min="0" required value="${data.courtHours}" oninput="updateOtherModalPreview()"
+                                    class="w-full bg-slate-100 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Popis / Klient (volitelné)</label>
+                            <input id="o-desc" type="text" value="${escapeHtml(data.description || '')}" placeholder="např. ZENO, Individuál, Liga..."
+                                class="w-full bg-slate-100 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-[11px] font-semibold text-slate-500">Čas pronájmu kurtu</label>
+                                <span id="o-kurt-preview" class="text-xs font-bold text-blue-600">Kurt: ${formatNumber(initialKurt)} Kč</span>
+                            </div>
+                            <input type="hidden" id="o-rate-mode" value="${data.rateMode || 'prime'}">
+                            <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                                <button type="button" id="btn-rate-offpeak" onclick="setOtherModalRateMode('offpeak')"
+                                    class="py-2 px-1.5 rounded-lg text-[11px] font-semibold transition-all ${data.rateMode === 'offpeak' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}">
+                                    Do 16:00<br><span class="text-[10px] font-normal">${entryOffRate} Kč/h</span>
+                                </button>
+                                <button type="button" id="btn-rate-prime" onclick="setOtherModalRateMode('prime')"
+                                    class="py-2 px-1.5 rounded-lg text-[11px] font-semibold transition-all ${(data.rateMode === 'prime' || !data.rateMode) ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}">
+                                    Od 16:00<br><span class="text-[10px] font-normal">${entryPrimeRate} Kč/h</span>
+                                </button>
+                                <button type="button" id="btn-rate-split" onclick="setOtherModalRateMode('split')"
+                                    class="py-2 px-1.5 rounded-lg text-[11px] font-semibold transition-all ${data.rateMode === 'split' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}">
+                                    Kombi<br><span class="text-[10px] font-normal">přes 16:00</span>
+                                </button>
+                            </div>
+
+                            <div id="o-split-box" class="${data.rateMode === 'split' ? '' : 'hidden'} grid grid-cols-2 gap-2.5 mt-2.5 pt-2.5 border-t border-slate-100">
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">Hodin do 16:00 (${entryOffRate} Kč)</label>
+                                    <input id="o-offpeak-h" type="number" step="0.5" min="0" value="${data.offPeakHours ?? 0.5}" oninput="updateOtherModalPreview()"
+                                        class="w-full bg-slate-100 rounded-xl px-2.5 py-1.5 text-sm font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">Hodin od 16:00 (${entryPrimeRate} Kč)</label>
+                                    <input id="o-prime-h" type="number" step="0.5" min="0" value="${data.primeHours ?? 0.5}" oninput="updateOtherModalPreview()"
+                                        class="w-full bg-slate-100 rounded-xl px-2.5 py-1.5 text-sm font-semibold">
+                                </div>
+                            </div>
+
+                            ${isEdit && (entryOffRate !== state.rates.otherOffPeakRate || entryPrimeRate !== state.rates.otherPrimeRate) ? `
+                                <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                                    <span class="text-slate-500">Záznam má uloženou sazbu ${entryOffRate}/${entryPrimeRate} Kč/h</span>
+                                    <button type="button" onclick="applyCurrentGlobalRatesToOtherEdit()" class="text-blue-600 font-semibold">
+                                        Použít aktuální (${state.rates.otherOffPeakRate}/${state.rates.otherPrimeRate})
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Výplata trenér (Kč) – nepovinné, jen celé číslo</label>
+                            <input id="o-payout" type="number" step="1" min="0" inputmode="numeric"
+                                value="${payoutDisplay}"
+                                oninput="sanitizeIntegerPayoutInput(this)"
+                                placeholder="ponech prázdné nebo zadej celé číslo"
+                                class="w-full bg-slate-100 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        ${isEdit ? `
+                            <button type="button" onclick="deleteOtherEntry('${entryId}')" class="px-4 py-3 rounded-xl bg-red-100 text-red-700 font-semibold text-sm active:bg-red-200">Smazat</button>
+                        ` : ''}
+                        <button type="submit" class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-semibold text-sm active:bg-blue-700 shadow-2xs">Uložit záznam</button>
+                    </div>
+                </form>
+            `);
+        }
+
+        function applyCurrentGlobalRatesToOtherEdit() {
+            const offR = state.rates.otherOffPeakRate ?? 150;
+            const prR = state.rates.otherPrimeRate ?? 300;
+            document.getElementById('o-offpeak-rate').value = offR;
+            document.getElementById('o-prime-rate').value = prR;
+            document.getElementById('btn-rate-offpeak').innerHTML = `Do 16:00<br><span class="text-[10px] font-normal">${offR} Kč/h</span>`;
+            document.getElementById('btn-rate-prime').innerHTML = `Od 16:00<br><span class="text-[10px] font-normal">${prR} Kč/h</span>`;
+            updateOtherModalPreview();
+            showToast('Přepnuto na aktuální sazby');
+        }
+
+        function sanitizeIntegerPayoutInput(inputEl) {
+            let val = inputEl.value;
+            if (val === '') return;
+            val = val.replace(/[^0-9]/g, '');
+            inputEl.value = val;
+        }
+
+        function setOtherModalRateMode(mode) {
+            document.getElementById('o-rate-mode').value = mode;
+            ['offpeak', 'prime', 'split'].forEach(m => {
+                const btn = document.getElementById(`btn-rate-${m}`);
+                if (m === mode) {
+                    btn.className = 'py-2 px-1.5 rounded-lg text-[11px] font-semibold transition-all bg-white text-slate-900 shadow-2xs';
+                } else {
+                    btn.className = 'py-2 px-1.5 rounded-lg text-[11px] font-semibold transition-all text-slate-500';
+                }
+            });
+
+            const splitBox = document.getElementById('o-split-box');
+            if (mode === 'split') {
+                splitBox.classList.remove('hidden');
+                const totalH = parseFloat(document.getElementById('o-court').value) || 1;
+                const half = Math.round((totalH / 2) * 2) / 2;
+                document.getElementById('o-offpeak-h').value = half;
+                document.getElementById('o-prime-h').value = Math.max(0, totalH - half);
+            } else {
+                splitBox.classList.add('hidden');
+            }
+            updateOtherModalPreview();
+        }
+
+        function updateOtherModalPreview() {
+            const mode = document.getElementById('o-rate-mode').value;
+            const totalH = parseFloat(document.getElementById('o-court').value) || 0;
+            const offH = parseFloat(document.getElementById('o-offpeak-h')?.value) || 0;
+            const prH = parseFloat(document.getElementById('o-prime-h')?.value) || 0;
+            const offR = parseFloat(document.getElementById('o-offpeak-rate')?.value) || 150;
+            const prR = parseFloat(document.getElementById('o-prime-rate')?.value) || 300;
+
+            const previewCost = calculateOtherCourtCost({
+                courtHours: totalH,
+                rateMode: mode,
+                offPeakHours: offH,
+                primeHours: prH
+            }, offR, prR);
+            document.getElementById('o-kurt-preview').textContent = `Kurt: ${formatNumber(previewCost)} Kč`;
+        }
+
+        function saveOtherEntry(e, entryId) {
+            e.preventDefault();
+            const mode = document.getElementById('o-rate-mode').value;
+            let courtHours = Math.max(0, parseFloat(document.getElementById('o-court').value) || 0);
+            const offPeakHours = Math.max(0, parseFloat(document.getElementById('o-offpeak-h')?.value) || 0);
+            const primeHours = Math.max(0, parseFloat(document.getElementById('o-prime-h')?.value) || 0);
+            const offPeakRate = Math.max(0, parseFloat(document.getElementById('o-offpeak-rate')?.value) || 150);
+            const primeRate = Math.max(0, parseFloat(document.getElementById('o-prime-rate')?.value) || 300);
+
+            if (mode === 'split') {
+                courtHours = offPeakHours + primeHours;
+            }
+
+            const rawPayout = document.getElementById('o-payout').value.trim();
+            let cleanPayout = null;
+            if (rawPayout !== '') {
+                const parsed = parseInt(rawPayout, 10);
+                cleanPayout = isNaN(parsed) ? null : Math.max(0, parsed);
+            }
+
+            const payload = {
+                id: entryId || 'oth-' + Date.now(),
+                isoDate: document.getElementById('o-date').value,
+                description: document.getElementById('o-desc').value.trim(),
+                courtHours,
+                rateMode: mode,
+                offPeakHours: mode === 'split' ? offPeakHours : (mode === 'offpeak' ? courtHours : 0),
+                primeHours: mode === 'split' ? primeHours : (mode === 'prime' ? courtHours : 0),
+                offPeakRate,
+                primeRate,
+                payout: cleanPayout
+            };
+
+            if (entryId) {
+                const idx = state.otherEntries.findIndex(x => x.id === entryId);
+                if (idx !== -1) state.otherEntries[idx] = payload;
+            } else {
+                state.otherEntries.push(payload);
+            }
+            saveState();
+            closeModal();
+            render();
+            showToast('Záznam uložen');
+        }
+
+        function deleteOtherEntry(entryId) {
+            state.otherEntries = state.otherEntries.filter(x => x.id !== entryId);
+            saveState();
+            closeModal();
+            render();
+            showToast('Záznam smazán');
+        }
+
+        function openSettingsModal(prefillRates = null) {
+            const r = prefillRates || state.rates;
+            openModal(`
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-bold text-slate-900">Nastavení výchozích sazeb</h3>
+                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                </div>
+                <form onsubmit="requestSettingsConfirmation(event)" class="space-y-3">
+                    <div class="bg-white rounded-2xl p-3 space-y-3 border border-slate-200/80">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Radotín – Kurt (Kč/h)</label>
+                                <input id="s-court" type="number" min="0" required value="${r.courtPerHour}"
+                                    class="w-full bg-slate-100 rounded-xl px-3 py-2 text-sm font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Radotín – Trenér (Kč/h)</label>
+                                <input id="s-trainer" type="number" min="0" required value="${r.trainerPerHour}"
+                                    class="w-full bg-slate-100 rounded-xl px-3 py-2 text-sm font-semibold">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Ostatní do 16:00 (Kč/h)</label>
+                                <input id="s-other-off" type="number" min="0" required value="${r.otherOffPeakRate ?? 150}"
+                                    class="w-full bg-slate-100 rounded-xl px-3 py-2 text-sm font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Ostatní od 16:00 (Kč/h)</label>
+                                <input id="s-other-prime" type="number" min="0" required value="${r.otherPrimeRate ?? 300}"
+                                    class="w-full bg-slate-100 rounded-xl px-3 py-2 text-sm font-semibold">
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
+                            Změna se projeví pouze u <b>nově přidaných</b> záznamů. Již uložené záznamy zůstanou beze změny.
+                        </p>
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 text-white font-semibold text-sm active:bg-blue-700">Uložit sazby</button>
+                    <button type="button" onclick="requestResetConfirmation()" class="w-full py-2.5 rounded-xl bg-slate-200/80 text-slate-700 font-medium text-xs active:bg-slate-300">
+                        Obnovit výchozí ukázková data
+                    </button>
+                    ${currentUser ? `
+                        <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
+                            <span class="truncate max-w-[210px]">Účet: <b>${escapeHtml(currentUser.email || '')}</b></span>
+                            <button type="button" onclick="handleSupabaseLogout()" class="text-red-600 font-semibold px-2 py-1">Odhlásit se</button>
+                        </div>
+                    ` : ''}
+                </form>
+            `);
+        }
+
+        function requestSettingsConfirmation(e) {
+            e.preventDefault();
+            const newRates = {
+                courtPerHour: Math.max(0, parseFloat(document.getElementById('s-court').value) || 0),
+                trainerPerHour: Math.max(0, parseFloat(document.getElementById('s-trainer').value) || 0),
+                otherOffPeakRate: Math.max(0, parseFloat(document.getElementById('s-other-off').value) || 0),
+                otherPrimeRate: Math.max(0, parseFloat(document.getElementById('s-other-prime').value) || 0)
+            };
+
+            const oldRates = state.rates;
+            const changes = [];
+            if (newRates.courtPerHour !== oldRates.courtPerHour) {
+                changes.push({ label: 'Radotín – Kurt', oldVal: `${oldRates.courtPerHour} Kč/h`, newVal: `${newRates.courtPerHour} Kč/h` });
+            }
+            if (newRates.trainerPerHour !== oldRates.trainerPerHour) {
+                changes.push({ label: 'Radotín – Trenér', oldVal: `${oldRates.trainerPerHour} Kč/h`, newVal: `${newRates.trainerPerHour} Kč/h` });
+            }
+            if (newRates.otherOffPeakRate !== (oldRates.otherOffPeakRate ?? 150)) {
+                changes.push({ label: 'Ostatní – Low (do 16:00)', oldVal: `${oldRates.otherOffPeakRate ?? 150} Kč/h`, newVal: `${newRates.otherOffPeakRate} Kč/h` });
+            }
+            if (newRates.otherPrimeRate !== (oldRates.otherPrimeRate ?? 300)) {
+                changes.push({ label: 'Ostatní – Prime (od 16:00)', oldVal: `${oldRates.otherPrimeRate ?? 300} Kč/h`, newVal: `${newRates.otherPrimeRate} Kč/h` });
+            }
+
+            if (changes.length === 0) {
+                closeModal();
+                showToast('Nebyly provedeny žádné změny sazeb');
+                return;
+            }
+
+            pendingRatesChange = newRates;
+
+            openModal(`
+                <div class="mb-3">
+                    <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mb-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">Potvrdit změnu výchozích sazeb?</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Nové sazby se použijí jen pro budoucí záznamy. Stávající záznamy se nezmění.</p>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 mb-4">
+                    ${changes.map(c => `
+                        <div class="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                            <span class="font-semibold text-slate-700">${escapeHtml(c.label)}</span>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-slate-400 line-through">${escapeHtml(c.oldVal)}</span>
+                                <span class="text-slate-400">→</span>
+                                <span class="font-bold text-blue-600">${escapeHtml(c.newVal)}</span>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" onclick="cancelPendingRatesChange()" class="flex-1 py-3 rounded-xl bg-slate-200 text-slate-800 font-semibold text-sm active:bg-slate-300">
+                        Zrušit
+                    </button>
+                    <button type="button" onclick="confirmPendingRatesChange()" class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-semibold text-sm active:bg-blue-700 shadow-2xs">
+                        Potvrdit změny
+                    </button>
+                </div>
+            `);
+        }
+
+        function requestResetConfirmation() {
+            openModal(`
+                <div class="mb-3">
+                    <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center mb-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">Obnovit výchozí ukázková data?</h3>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Tato akce nenávratně přepíše všechny tvé upravené tréninky, záznamy i sazby a vrátí aplikaci do původního ukázkového stavu.
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 mb-4 text-xs">
+                    <div class="px-3.5 py-2 flex justify-between">
+                        <span class="text-slate-500">Radotín – Kurt / Trenér:</span>
+                        <span class="font-bold text-slate-800">290 / 670 Kč/h</span>
+                    </div>
+                    <div class="px-3.5 py-2 flex justify-between">
+                        <span class="text-slate-500">Ostatní – Low / Prime:</span>
+                        <span class="font-bold text-slate-800">150 / 300 Kč/h</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" onclick="openSettingsModal()" class="flex-1 py-3 rounded-xl bg-slate-200 text-slate-800 font-semibold text-sm active:bg-slate-300">
+                        Zrušit
+                    </button>
+                    <button type="button" onclick="resetDemoData()" class="flex-1 py-3 rounded-xl bg-red-600 text-white font-semibold text-sm active:bg-red-700 shadow-2xs">
+                        Potvrdit obnovu
+                    </button>
+                </div>
+            `);
+        }
+
+        function cancelPendingRatesChange() {
+            const draft = pendingRatesChange;
+            pendingRatesChange = null;
+            openSettingsModal(draft);
+        }
+
+        function confirmPendingRatesChange() {
+            if (!pendingRatesChange) return;
+            state.rates = { ...pendingRatesChange };
+            pendingRatesChange = null;
+            saveState();
+            closeModal();
+            render();
+            showToast('Výchozí sazby potvrzeny a uloženy');
+        }
+
+        function openAddMonthModal() {
+            openModal(`
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-bold text-slate-900">Přidat nový měsíc</h3>
+                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                </div>
+                <form onsubmit="addNewMonth(event)" class="space-y-3">
+                    <div class="bg-white rounded-2xl p-3 border border-slate-200/80">
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Název měsíce</label>
+                        <input id="m-name" type="text" required placeholder="např. Leden 2027"
+                            class="w-full bg-slate-100 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 text-white font-semibold text-sm active:bg-blue-700">Vytvořit měsíc</button>
+                </form>
+            `);
+        }
+
+        function addNewMonth(e) {
+            e.preventDefault();
+            const name = document.getElementById('m-name').value.trim();
+            if (!name) return;
+            const id = 'm-' + Date.now();
+            const detectedIdx = CZECH_MONTH_NAMES.findIndex(n => name.toLowerCase().startsWith(n.toLowerCase()));
+            state.months.push({
+                id,
+                name,
+                monthNumber: detectedIdx !== -1 ? detectedIdx + 1 : state.months.length + 1,
+                order: state.months.length + 1,
+                invoiceNote: '',
+                radotinPaid: false,
+                radotinInvoiceNo: '',
+                courtsPaid: false,
+                courtsInvoiceNo: '',
+                otherPaid: false,
+                otherInvoiceNo: '',
+                rows: []
+            });
+            state.selectedMonthId = id;
+            saveState();
+            closeModal();
+            render();
+            showToast(`Měsíc ${name} vytvořen`);
+        }
+
+        function openPlayersModal() {
+            openModal(`
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-bold text-slate-900">Hráči v docházce</h3>
+                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Hotovo</button>
+                </div>
+                <div class="space-y-3">
+                    <form onsubmit="addPlayer(event)" class="flex gap-2">
+                        <input id="new-player-name" type="text" maxlength="10" required placeholder="Zkratka jména (např. Novák)"
+                            class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold active:bg-blue-700">Přidat</button>
+                    </form>
+                    <div class="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+                        ${state.players.map((p, idx) => `
+                            <div class="flex items-center justify-between px-3.5 py-2.5">
+                                <span class="font-semibold text-sm text-slate-800">${escapeHtml(p)}</span>
+                                <button onclick="removePlayer(${idx})" class="text-xs font-medium text-red-600 px-2 py-1 rounded-lg active:bg-red-50">Odebrat</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `);
+        }
+
+        function addPlayer(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-player-name');
+            const name = input.value.trim();
+            if (!name) return;
+            if (state.players.includes(name)) {
+                showToast('Tento hráč už v seznamu je');
+                return;
+            }
+            state.players.push(name);
+            state.months.forEach(m => {
+                m.rows.forEach(r => {
+                    if (!r.attendance) r.attendance = {};
+                    r.attendance[name] = 'x';
+                });
+            });
+            saveState();
+            openPlayersModal();
+            render();
+            showToast(`Hráč ${name} přidán`);
+        }
+
+        function removePlayer(idx) {
+            const removed = state.players[idx];
+            state.players.splice(idx, 1);
+            saveState();
+            openPlayersModal();
+            render();
+            showToast(`Hráč ${removed} odebrán`);
+        }
+
+        function resetDemoData() {
+            state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            saveState();
+            closeModal();
+            render();
+            showToast('Ukázková data obnovena');
+        }
+
+        // =========================================================================
+        // 10. POMOCNÉ FUNKCE
+        // =========================================================================
+        function openModal(html) {
+            const backdrop = document.getElementById('modal-backdrop');
+            const sheet = document.getElementById('modal-sheet');
+            sheet.innerHTML = html;
+            backdrop.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-backdrop').classList.add('hidden');
+        }
+
+        function closeModalOnBackdrop(e) {
+            if (e.target.id === 'modal-backdrop') {
+                closeModal();
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 2200);
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+    </script>
+</body>
+</html>
