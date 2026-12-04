@@ -86,7 +86,7 @@
                 <div>
                     <div class="flex items-center gap-1.5">
                         <p id="header-subtitle" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tenis & Tréninky</p>
-                        <span id="sync-badge" class="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-slate-200/80 text-slate-600">Lokální</span>
+                        <button type="button" onclick="showLastCloudError()" id="sync-badge" class="text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-slate-200/80 text-slate-600">Lokální</button>
                     </div>
                     <h1 id="header-title" class="text-xl font-bold tracking-tight text-slate-900">Radotín</h1>
                 </div>
@@ -148,7 +148,7 @@
         // 0. KONFIGURACE SUPABASE (ZDE VLOŽ SVOJE DVA KLÍČE ZE SUPABASE)
         // =========================================================================
         const SUPABASE_URL = 'https://tlzesupziikkiuyunlfc.supabase.co'.trim();          // např. 'https://xyz.supabase.co'
-        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsemVzdXB6aWlra2l1eXVubGZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MTQ3ODcsImV4cCI6MjExMTk5MDc4N30.9RabfGmeI6I78Q7lcjVWx0suWK0-ypJm0s8L3eKx0z4'.trim();    // dlouhý klíč začínající eyJ...
+        const SUPABASE_ANON_KEY = 'yJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsemVzdXB6aWlra2l1eXVubGZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MTQ3ODcsImV4cCI6MjExMTk5MDc4N30.9RabfGmeI6I78Q7lcjVWx0suWK0-ypJm0s8L3eKx0z4'.trim();    // dlouhý klíč začínající eyJ...
 
         const isSupabaseConfigured =
             SUPABASE_URL.startsWith('https://') &&
@@ -161,6 +161,24 @@
 
         let currentUser = null;
         let cloudSaveTimer = null;
+        let lastCloudErrorMessage = '';
+
+        function showLastCloudError() {
+            if (!lastCloudErrorMessage) {
+                showToast('Synchronizace s databází je v pořádku');
+                return;
+            }
+            openModal(`
+                <div class="mb-3">
+                    <h3 class="text-base font-bold text-red-600">Detail chyby cloudu</h3>
+                    <p class="text-xs text-slate-500 mt-1">Toto vrátil server Supabase při pokusu o uložení/načtení:</p>
+                </div>
+                <div class="bg-red-50 border border-red-200 rounded-2xl p-3 text-xs font-mono text-red-900 break-words mb-4">
+                    ${escapeHtml(lastCloudErrorMessage)}
+                </div>
+                <button type="button" onclick="closeModal()" class="w-full py-3 rounded-xl bg-slate-900 text-white font-semibold text-sm">Zavřít</button>
+            `);
+        }
 
         // =========================================================================
         // 1. VÝCHOZÍ DATA A KONSTANTY
@@ -408,9 +426,11 @@
                             }, { onConflict: 'user_id' });
 
                         if (error) throw error;
+                        lastCloudErrorMessage = '';
                         setSyncBadge('Cloud OK', 'ok');
                     } catch (err) {
                         console.error('Chyba ukládání do Supabase:', err);
+                        lastCloudErrorMessage = err?.message || JSON.stringify(err);
                         setSyncBadge('Chyba cloudu', 'error');
                     }
                 }, 400);
@@ -431,20 +451,24 @@
                 if (data && data.data) {
                     state = mergeWithDefaults(data.data);
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    lastCloudErrorMessage = '';
                     setSyncBadge('Cloud OK', 'ok');
                 } else {
                     // První přihlášení – nahrajeme výchozí data do Supabase
-                    await supabaseClient.from('app_state').insert({
+                    const { error: insertError } = await supabaseClient.from('app_state').insert({
                         user_id: user.id,
                         data: state,
                         updated_at: new Date().toISOString()
                     });
+                    if (insertError) throw insertError;
+                    lastCloudErrorMessage = '';
                     setSyncBadge('Cloud OK', 'ok');
                 }
             } catch (err) {
                 console.error('Chyba načítání ze Supabase:', err);
-                setSyncBadge('Offline záloha', 'error');
-                showToast('Nepodařilo se načíst cloud, používám lokální kopii');
+                lastCloudErrorMessage = err?.message || JSON.stringify(err);
+                setSyncBadge('Chyba cloudu', 'error');
+                showToast('Chyba cloudu – klepni na červený štítek pro detail');
             }
         }
 
