@@ -147,8 +147,8 @@
         // =========================================================================
         // 0. KONFIGURACE SUPABASE (ZDE VLOŽ SVOJE DVA KLÍČE ZE SUPABASE)
         // =========================================================================
-        const SUPABASE_URL = 'https://tlzesupziikkiuyunlfc.supabase.co/rest/v1/';          // např. 'https://xyz.supabase.co'
-        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsemVzdXB6aWlra2l1eXVubGZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MTQ3ODcsImV4cCI6MjExMTk5MDc4N30.9RabfGmeI6I78Q7lcjVWx0suWK0-ypJm0s8L3eKx0z4';    // dlouhý klíč začínající eyJ...
+        const SUPABASE_URL = 'https://tlzesupziikkiuyunlfc.supabase.co/rest/v1/'.trim();          // např. 'https://xyz.supabase.co'
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsemVzdXB6aWlra2l1eXVubGZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MTQ3ODcsImV4cCI6MjExMTk5MDc4N30.9RabfGmeI6I78Q7lcjVWx0suWK0-ypJm0s8L3eKx0z4'.trim();    // dlouhý klíč začínající eyJ...
 
         const isSupabaseConfigured =
             SUPABASE_URL.startsWith('https://') &&
@@ -486,7 +486,7 @@
             btn.textContent = 'Přihlásit se';
 
             if (error) {
-                errEl.textContent = 'Nesprávný e-mail nebo heslo.';
+                errEl.innerHTML = `<strong>Chyba přihlášení:</strong> ${escapeHtml(error.message)}`;
                 errEl.classList.remove('hidden');
                 return;
             }
