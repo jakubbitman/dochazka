@@ -525,6 +525,61 @@
         // =========================================================================
         // 2. AUTENTIZACE (SUPABASE LOGIN / LOGOUT)
         // =========================================================================
+        async function handleSupabaseLogin(event) {
+            event.preventDefault();
+            if (!supabaseClient) return;
+
+            const emailEl = document.getElementById('login-email');
+            const passEl = document.getElementById('login-password');
+            const errEl = document.getElementById('login-error');
+            const btnEl = document.getElementById('login-submit-btn');
+
+            const email = emailEl ? emailEl.value.trim() : '';
+            const password = passEl ? passEl.value : '';
+
+            if (errEl) {
+                errEl.classList.add('hidden');
+                errEl.textContent = '';
+            }
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = 'Přihlašuji…';
+            }
+
+            try {
+                const { data, error } = await supabaseClient.auth.signInWithPassword({
+                    email,
+                    password
+                });
+
+                if (error) {
+                    if (errEl) {
+                        errEl.textContent = `Chyba přihlášení: ${error.message}`;
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                if (data && data.user) {
+                    currentUser = data.user;
+                    document.getElementById('auth-screen').classList.add('hidden');
+                    document.getElementById('main-app-view').classList.remove('hidden');
+                    await loadStateFromCloud(currentUser);
+                    render();
+                }
+            } catch (err) {
+                if (errEl) {
+                    errEl.textContent = `Chyba sítě: ${err?.message || 'Nepodařilo se spojit se serverem'}`;
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.textContent = 'Přihlásit se';
+                }
+            }
+        }
+
         async function initAppAuth() {
             const authScreen = document.getElementById('auth-screen');
             const mainAppView = document.getElementById('main-app-view');
@@ -2167,9 +2222,11 @@
         }
 
         // Inicializace aplikace při načtení stránky
-        window.addEventListener('DOMContentLoaded', () => {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initAppAuth);
+        } else {
             initAppAuth();
-        });
+        }
     </script>
 </body>
 </html>
