@@ -529,26 +529,17 @@
             const authScreen = document.getElementById('auth-screen');
             const mainAppView = document.getElementById('main-app-view');
 
+            // Okamžitě vykreslíme rozhraní z lokální paměti, aby obrazovka nikdy nezůstala prázdná
+            render();
+
             if (!supabaseClient) {
                 authScreen.classList.add('hidden');
                 mainAppView.classList.remove('hidden');
-                render();
                 return;
             }
 
-            const { data: { session } } = await supabaseClient.auth.getSession();
-            if (session && session.user) {
-                currentUser = session.user;
-                authScreen.classList.add('hidden');
-                mainAppView.classList.remove('hidden');
-                await loadStateFromCloud(currentUser);
-                render();
-            } else {
-                authScreen.classList.remove('hidden');
-                mainAppView.classList.add('hidden');
-            }
-
-            supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+            try {
+                const { data: { session } } = await supabaseClient.auth.getSession();
                 if (session && session.user) {
                     currentUser = session.user;
                     authScreen.classList.add('hidden');
@@ -556,35 +547,28 @@
                     await loadStateFromCloud(currentUser);
                     render();
                 } else {
-                    currentUser = null;
                     authScreen.classList.remove('hidden');
                     mainAppView.classList.add('hidden');
                 }
-            });
-        }
 
-        async function handleSupabaseLogin(e) {
-            e.preventDefault();
-            if (!supabaseClient) return;
-
-            const email = document.getElementById('login-email').value.trim();
-            const password = document.getElementById('login-password').value;
-            const errorEl = document.getElementById('login-error');
-            const submitBtn = document.getElementById('login-submit-btn');
-
-            errorEl.classList.add('hidden');
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Přihlašuji…';
-
-            const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Přihlásit se';
-
-            if (error) {
-                const msg = error.message || 'Neznámá chyba přihlášení';
-                errorEl.innerHTML = `<strong>Chyba přihlášení:</strong> ${escapeHtml(msg)}`;
-                errorEl.classList.remove('hidden');
+                supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+                    if (session && session.user) {
+                        currentUser = session.user;
+                        authScreen.classList.add('hidden');
+                        mainAppView.classList.remove('hidden');
+                        await loadStateFromCloud(currentUser);
+                        render();
+                    } else {
+                        currentUser = null;
+                        authScreen.classList.remove('hidden');
+                        mainAppView.classList.add('hidden');
+                    }
+                });
+            } catch (err) {
+                console.error('Chyba inicializace Supabase:', err);
+                authScreen.classList.add('hidden');
+                mainAppView.classList.remove('hidden');
+                updateSyncBadge('error', err?.message || 'Chyba připojení k Supabase');
             }
         }
 
