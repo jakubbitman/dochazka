@@ -21,11 +21,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
-        body {
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
             background-color: #F2F2F7;
             -webkit-tap-highlight-color: transparent;
             user-select: none;
+            overflow: hidden;
         }
         input, select, textarea {
             user-select: text;
@@ -36,6 +40,10 @@
         .no-scrollbar {
             -ms-overflow-style: none;
             scrollbar-width: none;
+        }
+        .app-height {
+            height: 100vh;
+            height: 100dvh;
         }
         @keyframes slideUp {
             from { transform: translateY(100%); opacity: 0.5; }
@@ -64,15 +72,15 @@
         }
     </style>
 </head>
-<body class="min-h-screen flex justify-center items-start sm:py-6 text-slate-900 bg-[#F2F2F7] sm:bg-[#E5E5EA]">
+<body class="flex justify-center items-center sm:py-6 text-slate-900 bg-[#F2F2F7] sm:bg-[#E5E5EA]">
 
-    <!-- iPhone / Mobile App Container -->
-    <div id="app-shell" class="w-full max-w-[440px] min-h-screen sm:min-h-[844px] sm:h-[844px] bg-[#F2F2F7] sm:rounded-[44px] sm:shadow-2xl sm:border-[8px] sm:border-slate-900 flex flex-col sm:overflow-hidden relative">
+    <!-- iPhone / Mobile App Container: 100dvh flex sloupec, takže hlavička i spodní lišta drží vždy na místě bez position:fixed -->
+    <div id="app-shell" class="w-full max-w-[440px] app-height sm:h-[844px] bg-[#F2F2F7] sm:rounded-[44px] sm:shadow-2xl sm:border-[8px] sm:border-slate-900 flex flex-col overflow-hidden relative">
 
         <!-- ===================================================================== -->
         <!-- PŘIHLAŠOVACÍ OBRAZOVKA (zobrazí se, když je nakonfigurován Supabase) -->
         <!-- ===================================================================== -->
-        <div id="auth-screen" class="hidden flex-1 flex flex-col justify-center px-6 py-10 bg-[#F2F2F7] z-30 min-h-screen sm:min-h-0">
+        <div id="auth-screen" class="hidden flex-1 flex flex-col justify-center px-6 py-10 bg-[#F2F2F7] overflow-y-auto">
             <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 space-y-5">
                 <div class="text-center space-y-1.5">
                     <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mx-auto shadow-sm mb-2">
@@ -104,9 +112,9 @@
         <!-- ===================================================================== -->
         <!-- HLAVNÍ APLIKACE                                                       -->
         <!-- ===================================================================== -->
-        <div id="main-app-view" class="flex-1 flex flex-col sm:overflow-hidden min-h-screen sm:min-h-0">
-            <!-- iOS Top Navigation Bar (sticky na mobilu) -->
-            <header class="sticky top-0 bg-[#F2F2F7]/95 backdrop-blur-md border-b border-slate-200/80 px-4 pt-3 pb-2.5 flex items-center justify-between shrink-0 z-20">
+        <div id="main-app-view" class="flex-1 flex flex-col overflow-hidden">
+            <!-- iOS Top Navigation Bar -->
+            <header class="bg-[#F2F2F7] border-b border-slate-200/80 px-4 pt-3 pb-2.5 flex items-center justify-between shrink-0">
                 <div>
                     <div class="flex items-center gap-1.5">
                         <p id="header-subtitle" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Docházka & Tréninky</p>
@@ -115,37 +123,37 @@
                     <h1 id="header-title" class="text-2xl font-extrabold tracking-tight text-slate-900">Radotín</h1>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button onclick="openPlayersModal()" id="btn-players" class="px-2.5 py-1.5 rounded-full bg-white text-blue-600 text-xs font-semibold shadow-2xs border border-slate-200/70 active:scale-95 transition flex items-center gap-1">
+                    <button type="button" onclick="openPlayersModal()" id="btn-players" class="px-2.5 py-1.5 rounded-full bg-white text-blue-600 text-xs font-semibold shadow-2xs border border-slate-200/70 active:scale-95 transition flex items-center gap-1">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         <span>Hráči</span>
                     </button>
-                    <button onclick="openSettingsModal()" class="p-2 rounded-full bg-white text-slate-700 shadow-2xs border border-slate-200/70 active:scale-95 transition" title="Nastavení sazeb">
+                    <button type="button" onclick="openSettingsModal()" class="p-2 rounded-full bg-white text-slate-700 shadow-2xs border border-slate-200/70 active:scale-95 transition" title="Nastavení sazeb">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     </button>
                 </div>
             </header>
 
-            <!-- Hlavní scrollovatelný obsah obrazovky -->
-            <main id="main-content" class="flex-1 sm:overflow-y-auto px-3.5 py-3 space-y-3.5 pb-36 sm:pb-6">
+            <!-- Hlavní scrollovatelný obsah obrazovky (scrolluje se pouze tato prostřední část) -->
+            <main id="main-content" class="flex-1 overflow-y-auto overscroll-contain px-3.5 py-3 space-y-3.5">
                 <!-- Obsah se vykresluje dynamicky podle aktivní záložky -->
             </main>
 
-            <!-- Akční lišta nad spodním navbarem (sticky nad spodním tab barem) -->
-            <div id="bottom-action-bar" class="hidden fixed sm:static bottom-[64px] left-1/2 -translate-x-1/2 sm:translate-x-0 w-full max-w-[440px] bg-[#F2F2F7]/95 backdrop-blur-md border-t border-slate-200/80 px-3.5 py-2 shrink-0 z-20">
+            <!-- Akční lišta (trvale viditelná přímo nad spodním navbarem) -->
+            <div id="bottom-action-bar" class="bg-[#F2F2F7] border-t border-slate-200/80 px-3.5 py-2 shrink-0">
                 <!-- Dynamické tlačítko Přidej trénink / Přidej záznam -->
             </div>
 
-            <!-- iOS Bottom Tab Bar (vždy viditelný / sticky dole) -->
-            <nav class="fixed sm:static bottom-0 left-1/2 -translate-x-1/2 sm:translate-x-0 w-full max-w-[440px] bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 grid grid-cols-3 shrink-0 z-30 shadow-[0_-2px_10px_rgba(0,0,0,0.03)]">
-                <button onclick="switchTab('radotin')" id="tab-btn-radotin" class="flex flex-col items-center justify-center gap-0.5 py-1 text-blue-600">
+            <!-- iOS Bottom Tab Bar (trvale viditelný dole v rámci 100dvh flex layoutu) -->
+            <nav class="bg-white border-t border-slate-200 px-2 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 grid grid-cols-3 shrink-0">
+                <button type="button" onclick="switchTab('radotin')" id="tab-btn-radotin" class="flex flex-col items-center justify-center gap-0.5 py-1 text-blue-600">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
                     <span class="text-[11px] font-semibold">Radotín</span>
                 </button>
-                <button onclick="switchTab('ostatni')" id="tab-btn-ostatni" class="flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400">
+                <button type="button" onclick="switchTab('ostatni')" id="tab-btn-ostatni" class="flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span class="text-[11px] font-medium">Ostatní</span>
                 </button>
-                <button onclick="switchTab('celkem')" id="tab-btn-celkem" class="flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400">
+                <button type="button" onclick="switchTab('celkem')" id="tab-btn-celkem" class="flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                     <span class="text-[11px] font-medium">Celkem</span>
                 </button>
@@ -153,14 +161,14 @@
         </div>
 
         <!-- Modální okno (iOS Sheet) -->
-        <div id="modal-backdrop" class="hidden fixed sm:absolute inset-0 bg-black/40 z-50 flex items-end justify-center" onclick="closeModalOnBackdrop(event)">
-            <div id="modal-sheet" class="w-full max-w-[440px] bg-[#F2F2F7] rounded-t-3xl p-4 pb-8 max-h-[88vh] sm:max-h-[88%] overflow-y-auto shadow-xl">
+        <div id="modal-backdrop" class="hidden absolute inset-0 bg-black/40 z-50 flex items-end justify-center" onclick="closeModalOnBackdrop(event)">
+            <div id="modal-sheet" class="w-full max-w-[440px] bg-[#F2F2F7] rounded-t-3xl p-4 pb-8 max-h-[88%] overflow-y-auto shadow-xl">
                 <!-- Dynamický obsah modalu -->
             </div>
         </div>
 
         <!-- Toast notifikace -->
-        <div id="toast" class="hidden fixed sm:absolute top-16 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-xs font-medium px-3.5 py-2 rounded-full shadow-lg z-50 whitespace-nowrap">
+        <div id="toast" class="hidden absolute top-16 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-xs font-medium px-3.5 py-2 rounded-full shadow-lg z-50 whitespace-nowrap pointer-events-none">
         </div>
     </div>
 
@@ -225,7 +233,7 @@
                 <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-xs font-mono text-red-800 break-words mb-4">
                     ${escapeHtml(lastCloudError)}
                 </div>
-                <button onclick="closeModal()" class="w-full py-3 rounded-xl bg-slate-900 text-white font-semibold text-sm">
+                <button type="button" onclick="closeModal()" class="w-full py-3 rounded-xl bg-slate-900 text-white font-semibold text-sm">
                     Zavřít
                 </button>
             `);
@@ -419,13 +427,14 @@
         }
 
         function migrateLoadedState(parsed) {
+            if (!parsed || typeof parsed !== 'object') return cloneDefaultState();
             if (!parsed.rates) parsed.rates = { ...DEFAULT_STATE.rates };
             if (typeof parsed.rates.otherOffPeakHour !== 'number') parsed.rates.otherOffPeakHour = 210;
             if (typeof parsed.rates.otherPrimeHour !== 'number') parsed.rates.otherPrimeHour = 350;
             if (!Array.isArray(parsed.otherEntries)) parsed.otherEntries = [];
             if (!Array.isArray(parsed.players)) parsed.players = [...DEFAULT_STATE.players];
 
-            if (Array.isArray(parsed.months)) {
+            if (Array.isArray(parsed.months) && parsed.months.length > 0) {
                 parsed.months.forEach((m, idx) => {
                     if (typeof m.monthNumber !== 'number') m.monthNumber = (idx + 10) <= 12 ? (idx + 10) : ((idx + 10) % 12 || 12);
                     if (typeof m.radotinPaid !== 'boolean') m.radotinPaid = false;
@@ -439,6 +448,8 @@
             } else {
                 parsed.months = cloneDefaultState().months;
             }
+            if (!parsed.activeTab) parsed.activeTab = 'radotin';
+            if (!parsed.selectedMonthId) parsed.selectedMonthId = parsed.months[0].id;
             return parsed;
         }
 
@@ -584,7 +595,6 @@
             const authScreen = document.getElementById('auth-screen');
             const mainAppView = document.getElementById('main-app-view');
 
-            // Okamžitě vykreslíme rozhraní z lokální paměti, aby obrazovka nikdy nezůstala prázdná
             render();
 
             if (!supabaseClient) {
@@ -785,6 +795,7 @@
 
         function showToast(msg) {
             const el = document.getElementById('toast');
+            if (!el) return;
             el.textContent = msg;
             el.classList.remove('hidden');
             clearTimeout(window._toastTimer);
@@ -834,9 +845,8 @@
                 titleEl.textContent = 'Radotín';
                 btnPlayers.classList.remove('hidden');
                 actionBar.classList.remove('hidden');
-                mainEl.className = 'flex-1 sm:overflow-y-auto px-3.5 py-3 space-y-3.5 pb-36 sm:pb-6';
                 actionBar.innerHTML = `
-                    <button onclick="openRowModal()" class="w-full py-3 rounded-2xl bg-blue-600 text-white text-sm font-bold active:bg-blue-700 shadow-sm flex items-center justify-center gap-2">
+                    <button type="button" onclick="openRowModal()" class="w-full py-3 rounded-2xl bg-blue-600 text-white text-sm font-bold active:bg-blue-700 shadow-sm flex items-center justify-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                         <span>Přidej trénink</span>
                     </button>
@@ -847,9 +857,8 @@
                 titleEl.textContent = 'Ostatní';
                 btnPlayers.classList.add('hidden');
                 actionBar.classList.remove('hidden');
-                mainEl.className = 'flex-1 sm:overflow-y-auto px-3.5 py-3 space-y-3.5 pb-36 sm:pb-6';
                 actionBar.innerHTML = `
-                    <button onclick="openOtherModal()" class="w-full py-3 rounded-2xl bg-blue-600 text-white text-sm font-bold active:bg-blue-700 shadow-sm flex items-center justify-center gap-2">
+                    <button type="button" onclick="openOtherModal()" class="w-full py-3 rounded-2xl bg-blue-600 text-white text-sm font-bold active:bg-blue-700 shadow-sm flex items-center justify-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                         <span>Přidej záznam</span>
                     </button>
@@ -861,7 +870,6 @@
                 btnPlayers.classList.add('hidden');
                 actionBar.classList.add('hidden');
                 actionBar.innerHTML = '';
-                mainEl.className = 'flex-1 sm:overflow-y-auto px-3.5 py-3 space-y-3.5 pb-24 sm:pb-6';
                 mainEl.innerHTML = renderCelkemTab();
             }
 
@@ -878,7 +886,7 @@
             const monthPillsHtml = state.months.map(m => {
                 const isSelected = m.id === currentMonth.id;
                 return `
-                    <button onclick="selectMonth('${m.id}')"
+                    <button type="button" onclick="selectMonth('${m.id}')"
                         class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                             isSelected
                             ? 'bg-slate-900 text-white shadow-2xs'
@@ -893,7 +901,7 @@
                 <!-- Výběr měsíce -->
                 <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                     ${monthPillsHtml}
-                    <button onclick="openAddMonthModal()" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600 border border-blue-200/70 whitespace-nowrap active:bg-blue-100">
+                    <button type="button" onclick="openAddMonthModal()" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600 border border-blue-200/70 whitespace-nowrap active:bg-blue-100">
                         + Měsíc
                     </button>
                 </div>
@@ -917,7 +925,7 @@
                     </div>
                 </div>
 
-                <!-- Tabulka docházky a hodin (bez horizontálního scrollu, docházka v detailu) -->
+                <!-- Tabulka docházky a hodin -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                     <div class="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between">
                         <span class="text-sm font-bold text-slate-900">${escapeHtml(currentMonth.name)} – Docházka</span>
@@ -1025,7 +1033,7 @@
                     </div>
                 </div>
 
-                <!-- Tabulka Ostatní (bez horizontálního scrollu, jen štítky Low / Prime / Kombi) -->
+                <!-- Tabulka Ostatní -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                     <div class="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between">
                         <span class="text-sm font-bold text-slate-900">Přehled ostatních hodin</span>
@@ -1104,7 +1112,7 @@
             const grandOtherPayout = monthlySummary.reduce((acc, i) => acc + i.other.totalPayout, 0);
 
             return `
-                <!-- TABULKA 1: Výplata Radotín + Generování faktury (bez horizontálního scrollu) -->
+                <!-- TABULKA 1: Výplata Radotín + Generování faktury (Stav vlevo od Faktury) -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                     <div class="px-3.5 py-2.5 border-b border-slate-100">
                         <h2 class="text-sm font-bold text-slate-900">1. Výplata Radotín</h2>
@@ -1128,7 +1136,7 @@
                                         <td class="py-2.5 px-1 text-right text-slate-600">${formatNumber(item.stats.totalTrainerHours)}</td>
                                         <td class="py-2.5 px-1 text-right font-bold text-blue-600 whitespace-nowrap">${formatNumber(item.stats.totalTrainerCost)} Kč</td>
                                         <td class="py-2.5 px-1 text-center">
-                                            <button onclick="toggleMonthFlag('${item.month.id}', 'radotinPaid')"
+                                            <button type="button" onclick="toggleMonthFlag('${item.month.id}', 'radotinPaid')"
                                                 class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                                                     item.month.radotinPaid
                                                     ? 'bg-emerald-100 text-emerald-800'
@@ -1144,7 +1152,7 @@
                                                     onchange="updateMonthInvoiceNo('${item.month.id}', 'radotinInvoiceNo', this.value)"
                                                     placeholder="č. faktury"
                                                     class="w-full bg-slate-100 rounded-md px-1 py-0.5 text-[10px] text-center text-slate-800 border border-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500">
-                                                <button onclick="openInvoiceModal('${item.month.id}')"
+                                                <button type="button" onclick="openInvoiceModal('${item.month.id}')"
                                                     class="w-full py-0.5 px-1.5 rounded-md bg-blue-600 text-white text-[10px] font-semibold active:bg-blue-700 flex items-center justify-center gap-1 shadow-2xs">
                                                     <svg class="w-2.5 h-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                                     <span>Faktura</span>
@@ -1188,7 +1196,7 @@
                                         <td class="py-2.5 px-1 text-right text-slate-600">${formatNumber(item.stats.totalCourtHours)}</td>
                                         <td class="py-2.5 px-1 text-right font-bold text-slate-900 whitespace-nowrap">${formatNumber(item.stats.totalCourtCost)} Kč</td>
                                         <td class="py-2.5 pl-1 pr-3 text-center">
-                                            <button onclick="toggleMonthFlag('${item.month.id}', 'courtsPaid')"
+                                            <button type="button" onclick="toggleMonthFlag('${item.month.id}', 'courtsPaid')"
                                                 class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                                                     item.month.courtsPaid
                                                     ? 'bg-emerald-100 text-emerald-800'
@@ -1210,7 +1218,7 @@
                     </div>
                 </div>
 
-                <!-- TABULKA 3: Ostatní (bez sloupce Kurthod., bez horizontálního scrollu) -->
+                <!-- TABULKA 3: Ostatní -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                     <div class="px-3.5 py-2.5 border-b border-slate-100">
                         <h2 class="text-sm font-bold text-slate-900">3. Ostatní – Souhrn podle měsíců</h2>
@@ -1241,7 +1249,7 @@
                                                 class="w-full bg-slate-100 rounded-md px-1 py-0.5 text-[10px] text-center text-slate-800 border border-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500">
                                         </td>
                                         <td class="py-2.5 pl-1 pr-2.5 text-center">
-                                            <button onclick="toggleMonthFlag('${item.month.id}', 'otherPaid')"
+                                            <button type="button" onclick="toggleMonthFlag('${item.month.id}', 'otherPaid')"
                                                 class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                                                     item.month.otherPaid
                                                     ? 'bg-emerald-100 text-emerald-800'
@@ -1294,7 +1302,7 @@
             openModal(`
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-base font-bold text-slate-900">Náhled faktury – ${escapeHtml(month.name)}</h3>
-                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                    <button type="button" onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
                 </div>
 
                 <!-- Ovládání čísla faktury přímo v modalu -->
@@ -1307,13 +1315,11 @@
 
                 <!-- Dokument faktury přesně podle šablony 00 Faktura vzor Radotín.numbers -->
                 <div id="invoice-print-area" class="bg-white rounded-2xl p-4 border border-slate-300 shadow-xs text-[11px] text-slate-900 space-y-3">
-                    <!-- Hlavička C1 -->
                     <div class="flex items-center justify-between border-b-2 border-slate-900 pb-2">
                         <span class="font-extrabold tracking-wide text-xs uppercase">FAKTURA - DAŇOVÝ DOKLAD</span>
                         <span id="inv-cell-c1" class="font-extrabold text-sm text-blue-700">${escapeHtml(defaultInvNo)}</span>
                     </div>
 
-                    <!-- Dodavatel & Odběratel -->
                     <div class="grid grid-cols-2 gap-3 border-b border-slate-200 pb-3">
                         <div class="space-y-0.5">
                             <div class="text-[10px] font-bold uppercase text-slate-400">Dodavatel</div>
@@ -1333,7 +1339,6 @@
                         </div>
                     </div>
 
-                    <!-- Platební údaje a data -->
                     <div class="grid grid-cols-2 gap-3 border-b border-slate-200 pb-3">
                         <div class="space-y-0.5">
                             <div><span class="text-slate-500">Banka:</span> <span class="font-semibold">mBank</span></div>
@@ -1347,7 +1352,6 @@
                         </div>
                     </div>
 
-                    <!-- Položky faktury -->
                     <div>
                         <div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Fakturuji Vám</div>
                         <table class="w-full border-collapse text-[11px]">
@@ -1370,7 +1374,6 @@
                         </table>
                     </div>
 
-                    <!-- Celkem k úhradě -->
                     <div class="bg-slate-900 text-white rounded-xl px-3 py-2.5 flex items-center justify-between">
                         <span class="font-bold uppercase tracking-wider text-[11px]">CELKEM K ÚHRADĚ</span>
                         <span class="font-extrabold text-sm">${formatCurrency(totalPrice)}</span>
@@ -1381,7 +1384,6 @@
                     </div>
                 </div>
 
-                <!-- Akční tlačítka pro tisk/PDF a export dat -->
                 <div class="grid grid-cols-2 gap-2 mt-3">
                     <button type="button" onclick="window.print()" class="py-3 rounded-xl bg-blue-600 text-white font-semibold text-xs active:bg-blue-700 shadow-2xs flex items-center justify-center gap-1.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
@@ -1544,7 +1546,7 @@
             openModal(`
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Upravit trénink' : 'Nový trénink (Radotín)'}</h3>
-                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                    <button type="button" onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
                 </div>
                 <form onsubmit="saveTrainingRow(event, '${rowId || ''}')" class="space-y-3">
                     <input type="hidden" id="f-count" value="${data.trainingsCount || 1}">
@@ -1721,7 +1723,7 @@
             openModal(`
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Upravit záznam' : 'Nový záznam (Ostatní)'}</h3>
-                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                    <button type="button" onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
                 </div>
                 <form onsubmit="saveOtherEntry(event, '${entryId || ''}')" class="space-y-3">
                     <div class="bg-white rounded-2xl p-3 space-y-3 border border-slate-200/80">
@@ -1755,7 +1757,6 @@
                             </div>
                         </div>
 
-                        <!-- Počet hodin a sazby podle zvoleného tarifu -->
                         <div class="grid grid-cols-2 gap-3">
                             <div id="wrap-offpeak" class="${data.tariff === 'prime' ? 'hidden' : ''}">
                                 <label class="block text-[11px] font-semibold text-slate-500 mb-1">Hodiny Low (13–17h)</label>
@@ -1775,7 +1776,6 @@
                             </div>
                         </div>
 
-                        <!-- Náhled ceny kurtu -->
                         <div class="bg-slate-50 rounded-xl px-3 py-2 flex items-center justify-between border border-slate-200/70">
                             <span class="text-xs text-slate-500">Vypočtená cena kurtu:</span>
                             <span id="o-kurt-preview" class="text-sm font-extrabold text-slate-900">${formatCurrency(calculateOtherCourtCost(data))}</span>
@@ -1930,7 +1930,7 @@
             openModal(`
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-base font-bold text-slate-900">Hráči v docházce</h3>
-                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Hotovo</button>
+                    <button type="button" onclick="closeModal()" class="text-sm font-semibold text-blue-600">Hotovo</button>
                 </div>
                 <div class="space-y-3">
                     <form onsubmit="addPlayer(event)" class="flex gap-2">
@@ -1942,7 +1942,7 @@
                         ${state.players.map((p, idx) => `
                             <div class="flex items-center justify-between px-3.5 py-2.5">
                                 <span class="font-semibold text-sm text-slate-800">${escapeHtml(p)}</span>
-                                <button onclick="requestRemovePlayerConfirmation(${idx})" class="text-xs font-medium text-red-600 px-2 py-1 rounded-lg active:bg-red-50">Odebrat</button>
+                                <button type="button" onclick="requestRemovePlayerConfirmation(${idx})" class="text-xs font-medium text-red-600 px-2 py-1 rounded-lg active:bg-red-50">Odebrat</button>
                             </div>
                         `).join('')}
                     </div>
@@ -2018,7 +2018,7 @@
             openModal(`
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-base font-bold text-slate-900">Přidat nový měsíc</h3>
-                    <button onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                    <button type="button" onclick="closeModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
                 </div>
                 <form onsubmit="addNewMonth(event)" class="space-y-3">
                     <div class="bg-white rounded-2xl p-3 border border-slate-200/80">
@@ -2068,7 +2068,7 @@
             openModal(`
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-base font-bold text-slate-900">Výchozí hodinové sazby</h3>
-                    <button onclick="cancelSettingsModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
+                    <button type="button" onclick="cancelSettingsModal()" class="text-sm font-semibold text-blue-600">Zavřít</button>
                 </div>
                 <form onsubmit="requestSaveRatesConfirmation(event)" class="space-y-3">
                     <div class="bg-white rounded-2xl p-3 space-y-3 border border-slate-200/80">
